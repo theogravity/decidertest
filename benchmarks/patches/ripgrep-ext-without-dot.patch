@@ -1,0 +1,15 @@
+diff --git a/crates/globset/src/pathutil.rs b/crates/globset/src/pathutil.rs
+index 64273c7..1cfbe21 100644
+--- a/crates/globset/src/pathutil.rs
++++ b/crates/globset/src/pathutil.rs
+@@ -48,8 +48,8 @@ pub(crate) fn file_name_ext<'a>(
+         Some(i) => i,
+     };
+     Some(match *name {
+-        Cow::Borrowed(name) => Cow::Borrowed(&name[last_dot_at..]),
+-        Cow::Owned(ref name) => Cow::Owned(name[last_dot_at..].to_vec()),
++        Cow::Borrowed(name) => Cow::Borrowed(&name[last_dot_at + 1..]),
++        Cow::Owned(ref name) => Cow::Owned(name[last_dot_at + 1..].to_vec()),
+     })
+ }
+ 

@@ -1,0 +1,12 @@
+diff --git a/crates/ignore/src/gitignore.rs b/crates/ignore/src/gitignore.rs
+index 81b3159..e6dc814 100644
+--- a/crates/ignore/src/gitignore.rs
++++ b/crates/ignore/src/gitignore.rs
+@@ -536,7 +536,6 @@ impl GitignoreBuilder {
+         } else {
+             if line.starts_with("!") {
+                 glob.is_whitelist = true;
+-                line = &line[1..];
+             }
+             if line.starts_with("/") {
+                 // `man gitignore` says that if a glob starts with a slash,

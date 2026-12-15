@@ -1,0 +1,7 @@
+# Flash with both thresholds lowered for its lower yes-probabilities.
+[select]
+threshold = 0.22
+group_threshold = 0.02
+
+[decider]
+model = "pplx-decider-flash-v1.3"

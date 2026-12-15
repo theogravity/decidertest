@@ -1,0 +1,13 @@
+diff --git a/clap_lex/src/lib.rs b/clap_lex/src/lib.rs
+index 6ba028a6..fcbfb370 100644
+--- a/clap_lex/src/lib.rs
++++ b/clap_lex/src/lib.rs
+@@ -503,7 +503,7 @@ fn is_number(arg: &str) -> bool {
+ 
+             // Allow a `.`, but only one, only if it comes before an
+             // optional exponent, and only if it's not the first character.
+-            b'.' if !seen_dot && position_of_e.is_none() && i > 0 => seen_dot = true,
++            b'.' if position_of_e.is_none() && i > 0 => seen_dot = true,
+ 
+             // Allow an exponent `e`/`E` but only at most one after the first
+             // character.

@@ -1,0 +1,1352 @@
+{
+  "repos": [
+    {
+      "id": "ripgrep",
+      "url": "https://github.com/BurntSushi/ripgrep",
+      "license": "Unlicense OR MIT",
+      "base": "3e85c6c"
+    },
+    {
+      "id": "clap",
+      "url": "https://github.com/clap-rs/clap",
+      "license": "MIT OR Apache-2.0",
+      "base": "275db34e"
+    },
+    {
+      "id": "toml",
+      "url": "https://github.com/toml-rs/toml",
+      "license": "MIT OR Apache-2.0",
+      "base": "bb7cf00"
+    }
+  ],
+  "cases": [
+    {
+      "id": "ripgrep-max-bytes",
+      "repo": "ripgrep",
+      "kind": "commit",
+      "commit": "5302ffa",
+      "description": "feat: add --max-bytes flag to limit bytes per file (ripgrep#3035): 7 Rust files"
+    },
+    {
+      "id": "ripgrep-gitignore-bang",
+      "repo": "ripgrep",
+      "kind": "commit",
+      "commit": "b466c0b",
+      "description": "fix: treat lone ! gitignore line as a no-op (ripgrep#3527): 2 Rust files"
+    },
+    {
+      "id": "ripgrep-ext-without-dot",
+      "repo": "ripgrep",
+      "kind": "planted",
+      "base": "3e85c6c",
+      "description": "globset pathutil::file_name_ext returns the extension without its leading dot (off by one in both arms)",
+      "failing": [
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::match9"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec1"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec10"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec11"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec12"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec2"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec26"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec3"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec4"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::matchrec9"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::posix_file1"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::posix_file2"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "glob::tests::posix_file4"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "pathutil::tests::ext1"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "pathutil::tests::ext2"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "pathutil::tests::ext3"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "tests::matches_all_extensions"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "tests::matches_all_required_extensions"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "tests::matches_all_suffix"
+        },
+        {
+          "packages": [
+            "globset"
+          ],
+          "test": "tests::set_works"
+        },
+        {
+          "packages": [
+            "grep-cli"
+          ],
+          "test": "decompress::tests::last_matching_command_takes_precedence"
+        },
+        {
+          "packages": [
+            "grep-cli"
+          ],
+          "test": "decompress::tests::matches_associated_extensions"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "feature::f45_precedence_internal"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "feature::f45_precedence_with_others"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::compressed_brotli"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::compressed_failing_gzip"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::compressed_lzma"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::file_type_add"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::file_type_add_compose"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::file_types"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::file_types_all"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::file_types_negate"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::file_types_negate_all"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_case_sensitive"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_negate"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_not"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_not_long"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_not_negated"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::ignore_rgignore_multi_root_order"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::preprocessing_glob"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r206"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r483_matching_no_stdout"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r829_2778"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::multi_root_custom_ignore_order_independent"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::cs1"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig2"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig3"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig4"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig42"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig5"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig6"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig7"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig_bare_negation_cancels_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ig_ignore_after_bare_negation"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::compiled_matchers_are_reused"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::compiled_multi_child_matchers_are_not_reused"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::compiled_multi_matchers_are_reused"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::file_types_are_applied"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::multiple_roots_keep_their_own_context"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::nested_parent_gitignores"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::parent_ignore_and_custom_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::partial_errors_keep_valid_rules"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::allow_directories"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::default_case_sensitive"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::gitignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::only_ignores"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::precedence"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::simple"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match1"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match10"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match11"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match2"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match3"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match4"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match8"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::match9"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::matchnot2"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "types::tests::matchnot3"
+        }
+      ],
+      "failing_at_base": 0
+    },
+    {
+      "id": "ripgrep-negation-keeps-bang",
+      "repo": "ripgrep",
+      "kind": "planted",
+      "base": "3e85c6c",
+      "description": "ignore Gitignore::add_str marks a `!pattern` line as a whitelist but no longer strips the `!`",
+      "failing": [
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "feature::f45_precedence_internal"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "feature::f45_precedence_with_others"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_negate"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_not"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "misc::glob_not_long"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r1764_glob_matches_cwd"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r2990_trip_over_trailing_dot"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r3173_hidden_whitelist_only_dot"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r405"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r67"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r829_2731"
+        },
+        {
+          "packages": [
+            "grep-matcher",
+            "ripgrep"
+          ],
+          "test": "regression::r90"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::absolute_parent_rules_through_empty_directories"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::custom_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::custom_ignore_over_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::custom_ignore_precedence"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::errored_partial_and_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::exclude_lowest"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::explicit_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::git_exclude"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::gitignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::gitignore_allowed_no_git"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::gitignore_with_jj"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "dir::tests::ignore_over_gitignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ignot16"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "gitignore::tests::ignot6"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::compiled_matchers_are_reused"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::compiled_multi_child_matchers_are_not_reused"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::empty_directories_preserve_repository_boundaries"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::gitignore_whitelist_overrides_hidden_filter"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::glob_overrides_apply_to_ancestors"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::nested_parent_gitignores"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::parent_ignore_and_custom_ignore"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "incremental::tests::whitelisted_hidden_directory_allows_descendants"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::only_ignores"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::precedence"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::root_directory"
+        },
+        {
+          "packages": [
+            "ignore"
+          ],
+          "test": "overrides::tests::simple"
+        }
+      ],
+      "failing_at_base": 0
+    },
+    {
+      "id": "clap-defer-subcommand",
+      "repo": "clap",
+      "kind": "commit",
+      "commit": "78d70f3c",
+      "description": "feat(derive): Defer enum subcommand initialization: 5 Rust files"
+    },
+    {
+      "id": "clap-overridden-usage",
+      "repo": "clap",
+      "kind": "commit",
+      "commit": "1ab0dbd2",
+      "description": "feat(builder): Expose Command::get_overridden_usage: 2 Rust files"
+    },
+    {
+      "id": "clap-long-value-separator",
+      "repo": "clap",
+      "kind": "planted",
+      "base": "275db34e",
+      "description": "clap_lex ParsedArg::to_long splits `--flag=value` on `:` instead of `=`",
+      "failing": [
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_option_use_delim_false"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_mult_req_delims"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_w_other_overrides"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_w_other_overrides_2"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_w_other_overrides_rev"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_w_other_overrides_rev_2"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_w_override_as_conflict_1"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "app_settings::aaos_opts_w_override_as_conflict_2"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "arg_matches::ids"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "arg_matches::ids_ignore_overridden"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "arg_matches::ids_ignore_unused"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "default_missing_vals::default_missing_value_flag_value"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "default_missing_vals::opt_present_with_empty_value"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "default_missing_vals::opt_present_with_value"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "default_vals::default_ifs_arg_present_order"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "default_vals::default_values_ifs_arg_present_order"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "default_vals::issue_1050_num_vals_and_defaults"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "delimiters::opt_eq_mult_def_delim"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "delimiters::opt_eq_no_delim"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "empty_values::empty_values_with_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "empty_values::no_empty_values_with_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "flags::flag_using_long_with_literals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "flags::unexpected_value_error"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "groups::custom_group_id"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "groups::optional_flatten"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "groups::required_group"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "issues::issue_151_groups_within_subcommands"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "multiple_values::different_sep"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "multiple_values::no_sep"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "multiple_values::req_delimiter_complex"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "multiple_values::req_delimiter_long_with_equal"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "multiple_values::sep_long_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "non_literal_attributes::test_bool"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "occurrences::grouped_value_long_flag_delimiter"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::did_you_mean"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::infer_long_arg_pass"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::issue_1105_empty_value_long_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::long_eq_val_starts_with_eq"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::opts_using_long_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::opts_using_mixed2"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::require_equals_empty_vals_pass"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::require_equals_no_empty_values_fail"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "opts::require_equals_pass"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "posix_compatible::incremental_override"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "posix_compatible::option_overrides_itself"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "posix_compatible::posix_compatible_opts_long_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "posix_compatible::posix_compatible_opts_long_equals_rev"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "propagate_globals::global_arg_used_inner"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "propagate_globals::global_arg_used_outer"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "propagate_globals::global_arg_used_top_level"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "require::require_eq_filtered_group"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "require::requires_if_present_mult"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "require::requires_if_present_mult_pass"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "require::requires_if_present_val"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::long_flag_long_opt_eq_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::long_opt_eq_x2_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::sc_long_flag_long_opt_eq_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::sc_long_flag_x2_long_opt_eq_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::sc_short_flag_long_opt_eq_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::sc_short_flag_x2_comb_long_opt_eq_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "tests::sc_short_flag_x2_long_opt_eq_pos"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "type_alias_regressions::type_alias_regressions"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "utf8::invalid_utf8_option_long_equals"
+        },
+        {
+          "packages": [
+            "clap"
+          ],
+          "test": "utf8::invalid_utf8_strict_option_long_equals"
+        },
+        {
+          "packages": [
+            "clap",
+            "clap_complete"
+          ],
+          "test": "example_tests"
+        },
+        {
+          "packages": [
+            "clap_complete",
+            "clap_lex",
+            "clap_mangen"
+          ],
+          "test": "parsed::to_long_with_empty_value"
+        },
+        {
+          "packages": [
+            "clap_complete",
+            "clap_lex",
+            "clap_mangen"
+          ],
+          "test": "parsed::to_long_with_value"
+        }
+      ],
+      "failing_at_base": 115
+    },
+    {
+      "id": "clap-number-two-dots",
+      "repo": "clap",
+      "kind": "planted",
+      "base": "275db34e",
+      "description": "clap_lex is_number accepts a second `.` (drops the `!seen_dot` guard)",
+      "failing": [
+        {
+          "packages": [
+            "clap_complete",
+            "clap_lex",
+            "clap_mangen"
+          ],
+          "test": "parsed::is_not_number"
+        }
+      ],
+      "failing_at_base": 115
+    },
+    {
+      "id": "toml-size-hints",
+      "repo": "toml",
+      "kind": "commit",
+      "commit": "663302b",
+      "description": "perf(serde): Report size hints: 6 Rust files"
+    },
+    {
+      "id": "toml-closing-delimiters",
+      "repo": "toml",
+      "kind": "commit",
+      "commit": "d0f72c3",
+      "description": "fix(parser): Emit errors for closing delimiters of unexpected containers: 2 Rust files"
+    },
+    {
+      "id": "toml-tab-escaped-as-backspace",
+      "repo": "toml",
+      "kind": "planted",
+      "base": "bb7cf00",
+      "description": "toml_writer basic-string escaping writes a tab as \\b instead of \\t",
+      "failing": [
+        {
+          "packages": [
+            "toml",
+            "toml_edit"
+          ],
+          "test": "parse::string_repr_roundtrip"
+        },
+        {
+          "packages": [
+            "toml",
+            "toml_edit"
+          ],
+          "test": "parse::string_value_roundtrip"
+        },
+        {
+          "packages": [
+            "toml",
+            "toml_edit"
+          ],
+          "test": "ser_to_string::tricky"
+        },
+        {
+          "packages": [
+            "toml",
+            "toml_edit"
+          ],
+          "test": "ser_to_string_pretty::tricky"
+        },
+        {
+          "packages": [
+            "toml",
+            "toml_edit",
+            "toml_parser"
+          ],
+          "test": "edit::key_value_roundtrip"
+        },
+        {
+          "packages": [
+            "toml_writer"
+          ],
+          "test": "tab"
+        }
+      ],
+      "failing_at_base": 0
+    },
+    {
+      "id": "toml-bare-key-dash",
+      "repo": "toml",
+      "kind": "planted",
+      "base": "bb7cf00",
+      "description": "toml_writer is_bare_key_byte no longer accepts `-`, so dashed keys are quoted",
+      "failing": [
+        {
+          "packages": [
+            "toml",
+            "toml_edit"
+          ],
+          "test": "parse::mixed_table_issue_527"
+        },
+        {
+          "packages": [
+            "toml",
+            "toml_edit",
+            "toml_parser"
+          ],
+          "test": "edit::table_under_inline"
+        },
+        {
+          "packages": [
+            "toml_edit"
+          ],
+          "test": "visit_mut_correct"
+        },
+        {
+          "packages": [
+            "toml_writer"
+          ],
+          "test": "ident"
+        }
+      ],
+      "failing_at_base": 0
+    }
+  ]
+}

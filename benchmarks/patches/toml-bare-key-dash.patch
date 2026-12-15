@@ -1,0 +1,11 @@
+diff --git a/crates/toml_writer/src/string.rs b/crates/toml_writer/src/string.rs
+index bc86c8b..9a0ee4c 100644
+--- a/crates/toml_writer/src/string.rs
++++ b/crates/toml_writer/src/string.rs
+@@ -470,5 +470,5 @@ impl KeyMetrics {
+ 
+ fn is_bare_key_byte(byte: u8) -> bool {
+     // unquoted-key = 1*( ALPHA / DIGIT / %x2D / %x5F ) ; A-Z / a-z / 0-9 / - / _
+-    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
++    byte.is_ascii_alphanumeric() || matches!(byte, b'_')
+ }

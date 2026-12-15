@@ -1,0 +1,6 @@
+# Flash with a threshold that selects about as many tests as pplx-decider-v1.3 at 0.3.
+[select]
+threshold = 0.22
+
+[decider]
+model = "pplx-decider-flash-v1.3"

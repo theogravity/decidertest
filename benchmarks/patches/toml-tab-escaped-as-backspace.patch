@@ -1,0 +1,13 @@
+diff --git a/crates/toml_writer/src/string.rs b/crates/toml_writer/src/string.rs
+index bc86c8b..1ae1cbb 100644
+--- a/crates/toml_writer/src/string.rs
++++ b/crates/toml_writer/src/string.rs
+@@ -288,7 +288,7 @@ fn write_toml_value<W: crate::TomlWrite + ?Sized>(
+                             break;
+                         }
+                         0x9 => {
+-                            escaped = Some(r#"\t"#);
++                            escaped = Some(r#"\b"#);
+                             break;
+                         }
+                         0xa => {

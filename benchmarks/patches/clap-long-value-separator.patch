@@ -1,0 +1,13 @@
+diff --git a/clap_lex/src/lib.rs b/clap_lex/src/lib.rs
+index 6ba028a6..d8e6dca5 100644
+--- a/clap_lex/src/lib.rs
++++ b/clap_lex/src/lib.rs
+@@ -329,7 +329,7 @@ impl<'s> ParsedArg<'s> {
+             return None;
+         }
+ 
+-        let (flag, value) = if let Some((p0, p1)) = remainder.split_once("=") {
++        let (flag, value) = if let Some((p0, p1)) = remainder.split_once(":") {
+             (p0, Some(p1))
+         } else {
+             (remainder, None)
