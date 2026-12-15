@@ -1073,6 +1073,14 @@ fn judge_all(
                 got[k].push((1, a));
             }
         }
+    } else if body_gated {
+        // The names pass failed in part, so no body pass was sent: a test past the gate is missing
+        // its body answer and stays unjudged (selected) rather than ranking on its names answer.
+        for g in &mut got {
+            if matches!(g[0].1, Answer::Noul(n) if n >= j.body_gate) {
+                g.push((1, Answer::Failed));
+            }
+        }
     }
     for (&i, answers) in judged.iter().zip(&got) {
         let c = &mut candidates[i];

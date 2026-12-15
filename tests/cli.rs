@@ -103,6 +103,11 @@ fn select_with(dir: &Path, env: &[(&str, &str)], args: &[&str]) -> Value {
 
 /// Answers every question with `noul`, or replies `status` to everything; counts requests.
 fn fake_api(status: u16, noul: f64) -> (String, Arc<Mutex<usize>>) {
+    fake_api_failing(status, noul, None)
+}
+
+/// [`fake_api`] that replies 400 to any request whose body contains `fail`.
+fn fake_api_failing(status: u16, noul: f64, fail: Option<&'static str>) -> (String, Arc<Mutex<usize>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/v1", listener.local_addr().unwrap());
     let count = Arc::new(Mutex::new(0));
@@ -126,6 +131,7 @@ fn fake_api(status: u16, noul: f64) -> (String, Arc<Mutex<usize>>) {
             let mut body = vec![0; len];
             reader.read_exact(&mut body).unwrap();
             *seen.lock().unwrap() += 1;
+            let status = if fail.is_some_and(|f| String::from_utf8_lossy(&body).contains(f)) { 400 } else { status };
             let text = if status == 200 {
                 let req: Value = serde_json::from_slice(&body).unwrap();
                 let answers: Map<String, Value> = req["questions"]
@@ -237,6 +243,24 @@ fn offline_with_one_view_cached_selects_the_test_unjudged() {
     let picks = selected(&offline);
     assert_eq!(picks.len(), 3, "{picks:?}");
     assert!(picks.iter().all(|(_, why)| why == &["uncached"]), "{picks:?}");
+}
+
+#[test]
+fn a_body_gate_keeps_tests_past_it_when_part_of_the_names_pass_failed() {
+    let dir = repo();
+    let gate = std::env::temp_dir().join(format!("{}-gate.toml", dir.file_name().unwrap().to_string_lossy()));
+    std::fs::write(&gate, "[select]\ngroup_threshold = 0.0\n\n[decider]\nbody_gate = 0.05\nbatch = 1\nconcurrency = 1\n").unwrap();
+    let (url, count) = fake_api_failing(200, 0.99, Some(r#""name":"strings_concat""#));
+    let report = select_with(&dir, &[("PERPLEXITY_API_KEY", "fake"), ("DECIDERTEST_BASE_URL", &url)], &["--config", gate.to_str().unwrap()]);
+    // The screen request and three names requests, one refused; no body pass after a failure.
+    assert_eq!(*count.lock().unwrap(), 4, "{}", report["decider"]);
+    let picks = selected(&report);
+    assert_eq!(picks.len(), 3, "{picks:?}");
+    for c in report["candidates"].as_array().unwrap() {
+        // A test past the gate without its body answer is not judged (no rank), but kept.
+        assert_eq!(c["reasons"], json!(["decider-error"]), "{c}");
+        assert!(c["ranks"]["names"].is_null() && c["nouls"]["body"].is_null(), "{c}");
+    }
 }
 
 #[test]
