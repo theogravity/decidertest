@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::config::Wording;
 use crate::scan::TestFn;
 
 const TEST_QUESTION: &str = "Could the code change in `change` make `test` pass or fail differently than before, because `test` exercises the changed code directly or through functions, types, constants, data or behavior it depends on?";
@@ -33,12 +34,13 @@ const RETRY_STATUSES: [u16; 5] = [429, 500, 502, 503, 504];
 const ATTEMPTS: u32 = 4;
 /// The longest backoff between tries (a 429's `Retry-After` is honored up to the deadline).
 const MAX_PAUSE: Duration = Duration::from_secs(20);
-/// One request's own time limit (the API answers a request it cannot finish in about a minute
-/// with a 504); the run's deadline still caps it.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(70);
-/// A batch larger than this that times out (504, or [`REQUEST_TIMEOUT`]) is split in two and
-/// each half asked again, instead of resending the same body; smaller ones retry as is.
-const SPLIT_SLOW_ABOVE: usize = 16;
+/// Default `decider.request_timeout_secs`: one large request's own time limit (the API answers a
+/// request it cannot finish in about a minute with a 504); the run's deadline still caps it.
+pub const REQUEST_TIMEOUT_SECS: u64 = 70;
+/// Default `decider.split_above`: a batch larger than this that times out (504, or the request
+/// limit) is split in two and each half asked again, instead of resending the same body; smaller
+/// ones retry as is.
+pub const SPLIT_ABOVE: usize = 16;
 /// `Retry-After` values above this are treated as absent.
 const MAX_RETRY_AFTER_SECS: f64 = 3600.0;
 /// Bump to orphan every cached answer (a change to the question wording does this by itself,
@@ -70,10 +72,34 @@ pub struct Client {
     next_slot: Mutex<Instant>,
     /// The first failure; later requests fail at once with it.
     dead: Mutex<Option<String>>,
+    /// A batch of more than `split_above` questions gets `request_timeout` as its own limit, and
+    /// is split in two when it times out or gets a 504.
+    request_timeout: Duration,
+    split_above: usize,
+}
+
+/// The shared instructions `Wording::Compact` puts in `state` (as `task`) once per request, in
+/// place of the sentence and criteria every `Wording::Full` question repeats.
+pub const COMPACT_TASK: &str = "Each question is one Rust test (\"test:\" package, file, module path; with \"source:\" its code) or one module's tests (\"group:\"). Answer yes if the code change in `change` could make the test (for a group: any of its tests) pass or fail differently than before, because it exercises the changed code directly or through functions, types, constants, data or behavior it depends on: it calls, constructs or depends on changed code, or on behavior the change alters. Answer no if it only exercises code that the change neither touches nor affects. Without source, judge from where the test lives and what it is called.";
+
+/// The `state` for `change`: as is for `Wording::Full`; with [`COMPACT_TASK`] for `Compact`.
+pub fn state(wording: Wording, change: Value) -> Value {
+    match wording {
+        Wording::Full => json!({"change": change}),
+        Wording::Compact => json!({"task": COMPACT_TASK, "change": change}),
+    }
+}
+
+fn test_line(package: &str, test: &TestFn) -> String {
+    let path = if test.module.is_empty() { test.name.clone() } else { format!("{}::{}", test.module, test.name) };
+    format!("test: {package} {} {path}", test.file)
 }
 
 /// Stage-2 `names` view: the test's identity only.
-pub fn names_question(package: &str, test: &TestFn) -> Value {
+pub fn names_question(wording: Wording, package: &str, test: &TestFn) -> Value {
+    if wording == Wording::Compact {
+        return json!({"type": "noul", "instructions": test_line(package, test)});
+    }
     json!({
         "type": "noul",
         "instructions": {
@@ -85,7 +111,11 @@ pub fn names_question(package: &str, test: &TestFn) -> Value {
 }
 
 /// Stage-2 `body` view: the test's source.
-pub fn body_question(package: &str, test: &TestFn, max_test_chars: usize) -> Value {
+pub fn body_question(wording: Wording, package: &str, test: &TestFn, max_test_chars: usize) -> Value {
+    let source = truncate(&test.source, max_test_chars);
+    if wording == Wording::Compact {
+        return json!({"type": "noul", "instructions": format!("{}\nsource:\n{source}", test_line(package, test))});
+    }
     json!({
         "type": "noul",
         "instructions": {
@@ -94,7 +124,7 @@ pub fn body_question(package: &str, test: &TestFn, max_test_chars: usize) -> Val
                 "module": test.module,
                 "name": test.name,
                 "file": test.file,
-                "source": truncate(&test.source, max_test_chars),
+                "source": source,
             },
             "question": TEST_QUESTION,
         },
@@ -104,9 +134,13 @@ pub fn body_question(package: &str, test: &TestFn, max_test_chars: usize) -> Val
 
 /// Stage-1 screening question: every test of one (package, file, module) group. The test names
 /// share `context`'s budget (`max_group_chars`) so a huge module cannot blow the token limit.
-pub fn group_question(package: &str, file: &str, module: &str, tests: &[&str], context: &str, max_chars: usize) -> Value {
+pub fn group_question(wording: Wording, package: &str, file: &str, module: &str, tests: &[&str], context: &str, max_chars: usize) -> Value {
     let tests: Vec<String> = tests.iter().map(|t| (*t).to_owned()).collect();
     let tests = capped_list(&tests, max_chars.max(200));
+    if wording == Wording::Compact {
+        let text = format!("group: {package} {file} {module}\ntests: {}\ncontext:\n{context}", tests.join(", "));
+        return json!({"type": "noul", "instructions": text});
+    }
     json!({
         "type": "noul",
         "instructions": {
@@ -162,7 +196,7 @@ enum Batch {
     /// 256K-token limit is per question, the server already groups questions to fit, so
     /// splitting cannot help it: it fails.)
     TooLarge { detail: String, cached: bool },
-    /// A large batch timed out (504 or [`REQUEST_TIMEOUT`]): two halves are asked instead.
+    /// A large batch timed out (504 or `request_timeout`): two halves are asked instead.
     Slow,
     /// Offline.
     Uncached,
@@ -209,12 +243,23 @@ impl Client {
             interval: Duration::from_secs(1) / requests_per_second.max(1),
             next_slot: Mutex::new(now),
             dead: Mutex::new(None),
+            request_timeout: Duration::from_secs(REQUEST_TIMEOUT_SECS),
+            split_above: SPLIT_ABOVE,
         }
+    }
+
+    /// Sets when a large batch that times out is split (`decider.request_timeout_secs`,
+    /// `decider.split_above`).
+    pub fn with_split(mut self, request_timeout_secs: u64, split_above: usize) -> Self {
+        self.request_timeout = Duration::from_secs(request_timeout_secs);
+        self.split_above = split_above;
+        self
     }
 
     /// A client for `[decider]`; `key` = `None` is offline.
     pub fn from_config(cfg: &crate::config::Decider, key: Option<String>) -> Self {
         Client::new(&cfg.base_url, &cfg.model, key, cfg.timeout_secs, cfg.requests_per_second, &cfg.cache_dir)
+            .with_split(cfg.request_timeout_secs, cfg.split_above)
     }
 
     /// Asks one `noul` per question. Each answer is cached on its own, keyed by sha256 of the
@@ -470,12 +515,12 @@ impl Client {
             let left = self.deadline.saturating_duration_since(Instant::now());
             // A large batch gets its own limit, so one that hangs is split while the run still has
             // time; otherwise the run's deadline is the only limit.
-            let own_limit = n > SPLIT_SLOW_ABOVE && left > REQUEST_TIMEOUT;
+            let own_limit = n > self.split_above && left > self.request_timeout;
             let sent = self
                 .agent
                 .post(&self.url)
                 .config()
-                .timeout_global(Some(if own_limit { REQUEST_TIMEOUT } else { left }))
+                .timeout_global(Some(if own_limit { self.request_timeout } else { left }))
                 .build()
                 .header("Authorization", format!("Bearer {key}"))
                 .content_type("application/json")
@@ -509,7 +554,7 @@ impl Client {
                 write_atomic(refusal, &detail);
                 return Batch::TooLarge { detail, cached: false };
             }
-            if status == 504 && n > SPLIT_SLOW_ABOVE {
+            if status == 504 && n > self.split_above {
                 return Batch::Slow;
             }
             if status == 400 && over_context(&text) {
@@ -811,12 +856,45 @@ mod tests {
             end: 3,
             source: "assert_eq!(add(2, 2), 4);".into(),
         };
-        for q in [names_question("p", &test), body_question("p", &test, 10), group_question("p", "src/lib.rs", "tests", &["adds"], "use super::*;", 600)] {
+        for q in [
+            names_question(Wording::Full, "p", &test),
+            body_question(Wording::Full, "p", &test, 10),
+            group_question(Wording::Full, "p", "src/lib.rs", "tests", &["adds"], "use super::*;", 600),
+        ] {
             assert_eq!(q["type"], "noul");
             assert!(q["instructions"]["question"].is_string());
             assert!(q["criteria"]["true"].is_string() && q["criteria"]["false"].is_string());
         }
-        assert_eq!(body_question("p", &test, 10)["instructions"]["test"]["source"], "assert_eq!");
+        assert_eq!(body_question(Wording::Full, "p", &test, 10)["instructions"]["test"]["source"], "assert_eq!");
+    }
+
+    #[test]
+    fn compact_questions_carry_only_their_test_and_never_read_full_answers() {
+        let test = TestFn {
+            file: "src/lib.rs".into(),
+            module: "tests".into(),
+            name: "adds".into(),
+            start: 1,
+            end: 3,
+            source: "assert_eq!(add(2, 2), 4);".into(),
+        };
+        assert_eq!(names_question(Wording::Compact, "p", &test), json!({"type": "noul", "instructions": "test: p src/lib.rs tests::adds"}));
+        assert_eq!(body_question(Wording::Compact, "p", &test, 10)["instructions"], "test: p src/lib.rs tests::adds\nsource:\nassert_eq!");
+        let group = group_question(Wording::Compact, "p", "src/lib.rs", "tests", &["adds", "subs"], "use super::*;", 600);
+        assert_eq!(group["instructions"], "group: p src/lib.rs tests\ntests: adds, subs\ncontext:\nuse super::*;");
+        assert!(group.get("criteria").is_none());
+        let change = json!({"diff": "-a\n+b"});
+        assert_eq!(super::state(Wording::Full, change.clone()), json!({"change": change}));
+        assert_eq!(super::state(Wording::Compact, change.clone())["task"], COMPACT_TASK);
+
+        // A full-wording answer is never read for the compact question of the same test.
+        let (url, seen) = serve(vec![answers(0.9), answers(0.1)]);
+        let dir = tmp();
+        let c = client(&url, Some(KEY), &dir);
+        let (full, _) = c.judge(&super::state(Wording::Full, change.clone()), &[names_question(Wording::Full, "p", &test)], 100, 1);
+        let (compact, usage) = c.judge(&super::state(Wording::Compact, change), &[names_question(Wording::Compact, "p", &test)], 100, 1);
+        assert_eq!((full, compact), (vec![Answer::Noul(0.9)], vec![Answer::Noul(0.1)]));
+        assert_eq!((usage.cache_hits, seen.lock().unwrap().len()), (0, 2));
     }
 
     #[test]
@@ -922,7 +1000,7 @@ mod tests {
             body: Some("<html><body>504 Gateway Time-out</body></html>".into()),
             noul: 0.0,
         };
-        let n = 2 * (SPLIT_SLOW_ABOVE + 1);
+        let n = 2 * (SPLIT_ABOVE + 1);
         let (url, seen) = serve(vec![html, answers(0.1), answers(0.2)]);
         let dir = tmp();
         let (got, usage) = client(&url, Some(KEY), &dir).judge(&state(), &questions(n), n, 1);

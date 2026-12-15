@@ -142,6 +142,16 @@ pub enum StaticEvidence {
     Off,
 }
 
+/// How Decider questions are worded (`decider.wording`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Wording {
+    /// 0.1.0's: every question carries the full question sentence and yes/no criteria.
+    Full,
+    /// The question and criteria are said once in `state`; a question is only its test or group.
+    Compact,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum NonRust {
@@ -276,6 +286,7 @@ pub struct Decider {
     pub key_file: PathBuf,
     /// Each entry is one of [`VIEWS`]; [`load`] rejects anything else.
     pub views: Vec<String>,
+    pub wording: Wording,
     pub batch: usize,
     pub concurrency: usize,
     /// Request starts per second, at most [`MAX_REQUESTS_PER_SECOND`].
@@ -285,6 +296,10 @@ pub struct Decider {
     pub max_test_chars: usize,
     pub max_group_chars: usize,
     pub timeout_secs: u64,
+    /// A batch of more than `split_above` questions gets this as its own time limit.
+    pub request_timeout_secs: u64,
+    /// Batches larger than this are split in two on a 504 or a request timeout.
+    pub split_above: usize,
     /// `~` is expanded by [`load`].
     pub cache_dir: PathBuf,
 }
@@ -297,6 +312,7 @@ impl Default for Decider {
             key_env: strings(&[DEFAULT_KEY_ENV]),
             key_file: "~/.config/decidertest/api_key".into(),
             views: strings(&VIEWS),
+            wording: Wording::Full,
             batch: 400,
             concurrency: 8,
             requests_per_second: 5,
@@ -305,6 +321,8 @@ impl Default for Decider {
             max_test_chars: 800,
             max_group_chars: 600,
             timeout_secs: 60,
+            request_timeout_secs: crate::decider::REQUEST_TIMEOUT_SECS,
+            split_above: crate::decider::SPLIT_ABOVE,
             cache_dir: "~/.cache/decidertest".into(),
         }
     }
@@ -512,6 +530,7 @@ impl Config {
             ("concurrency", j.concurrency),
             ("requests_per_second", j.requests_per_second as usize),
             ("timeout_secs", j.timeout_secs as usize),
+            ("request_timeout_secs", j.request_timeout_secs as usize),
         ] {
             if value == 0 {
                 return Err(format!("decider.{key} must be at least 1"));
@@ -696,6 +715,7 @@ pub const TEMPLATE: &str = r#"# decidertest.toml — settings for `cargo decider
 # requests go to https://api.perplexity.ai/v1/decisions (env DECIDERTEST_BASE_URL overrides, https only),
 # and the key comes from env PERPLEXITY_API_KEY, else the file ~/.config/decidertest/api_key.
 # views = ["names", "body"]                     # judging views: names (test identity) and/or body (test source)
+# wording = "full"                              # full: every question repeats the question and criteria; compact: said once per request
 # batch = 400                                   # questions per API request (the diff is billed once per request)
 # concurrency = 8                               # API requests in flight at once (starts are still paced by requests_per_second)
 # requests_per_second = 5                       # request starts per second (the API allows 10 per organization)
@@ -704,6 +724,8 @@ pub const TEMPLATE: &str = r#"# decidertest.toml — settings for `cargo decider
 # max_test_chars = 800                          # test source per body question, in chars
 # max_group_chars = 600                         # group description per screening question, in chars
 # timeout_secs = 60                             # every Decider request of a run, retries included, ends within this
+# request_timeout_secs = 70                     # own time limit of a request with more than split_above questions
+# split_above = 16                              # a larger batch that times out or gets a 504 is asked again as two halves
 # cache_dir = "~/.cache/decidertest"            # answer cache, per question, and the literal index of `paths.outside = "referenced"`; `cargo decidertest cache clear` empties both
 
 [coverage]

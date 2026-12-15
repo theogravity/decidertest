@@ -971,11 +971,12 @@ fn judge_all(
     let cut = decider::truncate(&diff, diff_chars);
     let diff = if cut.len() < diff.len() { format!("{cut}\n[diff truncated]") } else { diff };
     let packages: Vec<String> = out.changed.iter().map(|&p| ws.packages[p].name.clone()).collect();
-    let state = json!({"change": {
+    let change = json!({
         "changed_packages": decider::capped_list(&packages, 4000),
         "changed_symbols": symbols,
         "diff": diff,
-    }});
+    });
+    let state = decider::state(j.wording, change);
     let mut budget = j.max_questions;
 
     // Stage 1: one question per multi-test group without static evidence.
@@ -993,7 +994,7 @@ fn judge_all(
             asked.push(g);
             let names: Vec<&str> = group.members.iter().map(|&i| candidates[i].test.name.as_str()).collect();
             let context = decider::truncate(&group.context, j.max_group_chars);
-            questions.push(decider::group_question(&ws.packages[group.pkg].name, &group.file, &group.module, &names, context, j.max_group_chars));
+            questions.push(decider::group_question(j.wording, &ws.packages[group.pkg].name, &group.file, &group.module, &names, context, j.max_group_chars));
             Screen::NotAsked
         };
         for &i in &group.members {
@@ -1040,9 +1041,9 @@ fn judge_all(
         let package = &ws.packages[c.pkg].name;
         for &v in &views {
             questions.push(if v == 0 {
-                decider::names_question(package, &c.test)
+                decider::names_question(j.wording, package, &c.test)
             } else {
-                decider::body_question(package, &c.test, j.max_test_chars)
+                decider::body_question(j.wording, package, &c.test, j.max_test_chars)
             });
         }
     }
