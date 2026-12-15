@@ -33,6 +33,12 @@ const RETRY_STATUSES: [u16; 5] = [429, 500, 502, 503, 504];
 const ATTEMPTS: u32 = 4;
 /// The longest backoff between tries (a 429's `Retry-After` is honored up to the deadline).
 const MAX_PAUSE: Duration = Duration::from_secs(20);
+/// One request's own time limit (the API answers a request it cannot finish in about a minute
+/// with a 504); the run's deadline still caps it.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(70);
+/// A batch larger than this that times out (504, or [`REQUEST_TIMEOUT`]) is split in two and
+/// each half asked again, instead of resending the same body; smaller ones retry as is.
+const SPLIT_SLOW_ABOVE: usize = 16;
 /// `Retry-After` values above this are treated as absent.
 const MAX_RETRY_AFTER_SECS: f64 = 3600.0;
 /// Bump to orphan every cached answer (a change to the question wording does this by itself,
@@ -156,6 +162,8 @@ enum Batch {
     /// 256K-token limit is per question, the server already groups questions to fit, so
     /// splitting cannot help it: it fails.)
     TooLarge { detail: String, cached: bool },
+    /// A large batch timed out (504 or [`REQUEST_TIMEOUT`]): two halves are asked instead.
+    Slow,
     /// Offline.
     Uncached,
     Failed(String),
@@ -320,8 +328,8 @@ impl Client {
                 store.append(keys, &nouls);
                 nouls.into_iter().map(Answer::Noul).collect()
             }
-            Batch::TooLarge { cached, .. } if qs.len() > 1 => {
-                if !cached {
+            outcome @ (Batch::TooLarge { .. } | Batch::Slow) if qs.len() > 1 => {
+                if !matches!(outcome, Batch::TooLarge { cached: true, .. }) {
                     usage.requests += 1;
                 }
                 usage.splits += 1;
@@ -345,6 +353,11 @@ impl Client {
             Batch::Uncached => {
                 usage.uncached += qs.len();
                 vec![Answer::Uncached; qs.len()]
+            }
+            Batch::Slow => {
+                usage.requests += 1;
+                usage.failures.push("HTTP 504 (the model did not answer in time)".into());
+                vec![Answer::Failed; qs.len()]
             }
             Batch::TooLarge { detail: why, .. } | Batch::Failed(why) => {
                 usage.requests += 1;
@@ -455,17 +468,21 @@ impl Client {
                 return Batch::Failed(TIMED_OUT.into());
             }
             let left = self.deadline.saturating_duration_since(Instant::now());
+            // A large batch gets its own limit, so one that hangs is split while the run still has
+            // time; otherwise the run's deadline is the only limit.
+            let own_limit = n > SPLIT_SLOW_ABOVE && left > REQUEST_TIMEOUT;
             let sent = self
                 .agent
                 .post(&self.url)
                 .config()
-                .timeout_global(Some(left))
+                .timeout_global(Some(if own_limit { REQUEST_TIMEOUT } else { left }))
                 .build()
                 .header("Authorization", format!("Bearer {key}"))
                 .content_type("application/json")
                 .send(body.as_bytes());
             let mut resp = match sent {
                 Ok(r) => r,
+                Err(ureq::Error::Timeout(_)) if own_limit => return Batch::Slow,
                 Err(ureq::Error::Timeout(_)) => return Batch::Failed(TIMED_OUT.into()),
                 Err(e) => return Batch::Failed(format!("cannot reach {}: {e}", self.url)),
             };
@@ -478,6 +495,7 @@ impl Client {
                 .is_some_and(|ct| ct.contains("json"));
             let text = match resp.body_mut().read_to_string() {
                 Ok(text) => text,
+                Err(ureq::Error::Timeout(_)) if own_limit => return Batch::Slow,
                 Err(ureq::Error::Timeout(_)) => return Batch::Failed(TIMED_OUT.into()),
                 Err(e) if status == 200 => return Batch::Failed(format!("cannot read the answer: {e}")),
                 Err(_) => String::new(),
@@ -490,6 +508,9 @@ impl Client {
             if status == 413 {
                 write_atomic(refusal, &detail);
                 return Batch::TooLarge { detail, cached: false };
+            }
+            if status == 504 && n > SPLIT_SLOW_ABOVE {
+                return Batch::Slow;
             }
             if status == 400 && over_context(&text) {
                 return Batch::Failed(format!("{detail} (lower decider.max_state_chars, max_test_chars or max_group_chars)"));
@@ -528,6 +549,7 @@ impl Client {
                 Ok(Ping { noul: nouls[0], input_tokens, output_tokens, ms: started.elapsed().as_millis() })
             }
             Batch::TooLarge { detail, .. } | Batch::Failed(detail) => Err(detail),
+            Batch::Slow => Err("timed out".into()),
             Batch::Uncached => Err("no API key".into()),
         }
     }
@@ -890,6 +912,29 @@ mod tests {
         assert_eq!(got, vec![Answer::Failed; 4]);
         assert_eq!((seen.lock().unwrap().len(), usage.splits), (1, 0));
         assert!(usage.failures[0].contains("lower decider.max_state_chars"));
+    }
+
+    #[test]
+    fn a_504_on_a_large_batch_splits_it_instead_of_failing() {
+        let html = Reply {
+            status: 504,
+            headers: vec![("Content-Type", "text/html".into())],
+            body: Some("<html><body>504 Gateway Time-out</body></html>".into()),
+            noul: 0.0,
+        };
+        let n = 2 * (SPLIT_SLOW_ABOVE + 1);
+        let (url, seen) = serve(vec![html, answers(0.1), answers(0.2)]);
+        let dir = tmp();
+        let (got, usage) = client(&url, Some(KEY), &dir).judge(&state(), &questions(n), n, 1);
+        assert!(got.iter().all(|a| matches!(a, Answer::Noul(_))), "{got:?}");
+        assert!(usage.failures.is_empty(), "{:?}", usage.failures);
+        assert_eq!((usage.splits, usage.requests, seen.lock().unwrap().len()), (1, 3, 3));
+        // The halves were asked as such, and nothing about the 504 was cached as a refusal.
+        let sizes: Vec<usize> = seen.lock().unwrap().iter().map(|s| {
+            serde_json::from_str::<Value>(&s.body).unwrap()["questions"].as_object().unwrap().len()
+        }).collect();
+        assert_eq!(sizes, [n, n / 2, n / 2]);
+        assert!(!std::fs::read_dir(&dir).unwrap().any(|e| e.unwrap().path().extension().is_some_and(|x| x == "too-large")));
     }
 
     #[test]
