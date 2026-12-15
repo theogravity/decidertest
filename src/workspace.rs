@@ -18,6 +18,9 @@ pub struct Package {
 
 pub struct Workspace {
     pub packages: Vec<Package>,
+    /// Repo-relative workspace root (where the root Cargo.toml and Cargo.lock live); `""` when
+    /// the workspace sits at the repo root.
+    pub dir: String,
     /// Cargo's target directory.
     pub target_dir: PathBuf,
     /// Package index → indices of packages that directly depend on it.
@@ -28,6 +31,7 @@ pub struct Workspace {
 struct Metadata {
     packages: Vec<MetaPackage>,
     workspace_members: Vec<String>,
+    workspace_root: PathBuf,
     target_directory: PathBuf,
     #[serde(default)]
     resolve: Option<Resolve>,
@@ -75,14 +79,21 @@ pub struct PathDep {
     pub dependents: Vec<usize>,
 }
 
+/// Runs `cargo metadata` at the repo root when it holds a Cargo.toml, else in the current
+/// directory, so a workspace below the repo root (e.g. `rust/`) loads when run from inside it.
 fn metadata(root: &Path, deps: bool) -> Result<Metadata, String> {
+    let at = if root.join("Cargo.toml").is_file() {
+        root.to_path_buf()
+    } else {
+        std::env::current_dir().map_err(|e| format!("cannot read the current directory: {e}"))?
+    };
     let mut args = vec!["metadata", "--format-version", "1"];
     if !deps {
         args.push("--no-deps");
     }
     let out = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(&args)
-        .current_dir(root)
+        .current_dir(&at)
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|e| format!("cannot run cargo metadata: {e}"))?;
@@ -133,7 +144,14 @@ impl Workspace {
                 rdeps[j].push(i);
             }
         }
-        Ok(Workspace { packages, target_dir: meta.target_directory, rdeps })
+        let dir = relative(root, &meta.workspace_root.join("Cargo.toml").to_string_lossy())
+            .ok_or_else(|| format!("the workspace at {} is outside the repo {}", meta.workspace_root.display(), root.display()))?;
+        Ok(Workspace { packages, dir, target_dir: meta.target_directory, rdeps })
+    }
+
+    /// Repo-relative path of `name` in the workspace root (`Cargo.toml`, `Cargo.lock`).
+    pub fn file(&self, name: &str) -> String {
+        if self.dir.is_empty() { name.to_owned() } else { format!("{}/{name}", self.dir) }
     }
 
     /// The package whose manifest dir is the longest prefix of `file` (repo-relative).

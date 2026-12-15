@@ -156,7 +156,7 @@ fn diff_args<'a>(extra: &[&'a str], base: &'a str, target: &'a Target) -> Vec<&'
     args
 }
 
-/// The `-U5` diff text handed to Jev; untracked files are appended as whole-file additions.
+/// The `-U5` diff text handed to Decider; untracked files are appended as whole-file additions.
 pub fn context_diff(root: &Path, base: &str, target: &Target, files: &[FileChange], source: &mut Source) -> Result<String, String> {
     let mut diff = git(root, &diff_args(&["-U5"], base, target))?;
     for f in files.iter().filter(|f| f.status == Status::Untracked) {

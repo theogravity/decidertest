@@ -5,10 +5,10 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-use crate::config::{Config, CoveragePolicy, OnJevError, Outside, Runner, WithoutJev};
+use crate::config::{Config, CoveragePolicy, OnDeciderError, Outside, Runner, WithoutDecider};
 use crate::evidence::EvidenceKind;
-use crate::jev::Usage;
-use crate::select::{BOOST, Candidate, JevState, Judge, Must, Screen, Selection, VIEWS, evidence_kind, is_static};
+use crate::decider::Usage;
+use crate::select::{BOOST, Candidate, DeciderState, Judge, Must, Screen, Selection, VIEWS, evidence_kind, is_static};
 
 /// Whether the coverage map says `c` executes a changed function.
 fn covers(c: &Candidate) -> bool {
@@ -259,29 +259,29 @@ fn has_reason(c: &Candidate, r: &str) -> bool {
     c.reasons.contains(&r)
 }
 
-/// One stderr line when Jev could not judge (no key, `--no-jev`, or a failure), naming the cause
+/// One stderr line when Decider could not judge (no key, `--no-decider`, or a failure), naming the cause
 /// and the fallback selection.
-pub fn jev_notice(s: &Selection, cfg: &Config) -> Option<String> {
-    if let Some(e) = &s.jev_error {
-        let fallback = match cfg.select.on_jev_error {
-            OnJevError::Full => "running the full suite (on_jev_error = full)",
-            _ => "selecting every reached test (on_jev_error = reach)",
+pub fn decider_notice(s: &Selection, cfg: &Config) -> Option<String> {
+    if let Some(e) = &s.decider_error {
+        let fallback = match cfg.select.on_decider_error {
+            OnDeciderError::Full => "running the full suite (on_decider_error = full)",
+            _ => "selecting every reached test (on_decider_error = reach)",
         };
-        return Some(format!("jevtest: Jev failed: {e}; {fallback}"));
+        return Some(format!("decidertest: Decider failed: {e}; {fallback}"));
     }
-    let JevState::Off(why) = &s.jev else { return None };
-    let fallback = match cfg.select.without_jev {
-        WithoutJev::Reach => "selecting every reached test (without_jev = reach)",
-        WithoutJev::Evidence => "selecting must-runs and tests with static evidence (without_jev = evidence)",
+    let DeciderState::Off(why) = &s.decider else { return None };
+    let fallback = match cfg.select.without_decider {
+        WithoutDecider::Reach => "selecting every reached test (without_decider = reach)",
+        WithoutDecider::Evidence => "selecting must-runs and tests with static evidence (without_decider = evidence)",
     };
     Some(if why == "no API key" {
         format!(
-            "jevtest: Jev off: no API key (set {} or write it to {}); {fallback}",
-            cfg.jev.key_env.join(" or "),
-            cfg.jev.key_file.display()
+            "decidertest: Decider off: no API key (set {} or write it to {}); {fallback}",
+            cfg.decider.key_env.join(" or "),
+            cfg.decider.key_file.display()
         )
     } else {
-        format!("jevtest: Jev off ({why}); {fallback}")
+        format!("decidertest: Decider off ({why}); {fallback}")
     })
 }
 
@@ -293,14 +293,14 @@ pub fn summary(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan, 
     let config = cfg.source.as_ref().map_or_else(|| "defaults".to_owned(), |p| p.display().to_string());
     let _ = writeln!(
         o,
-        "jevtest {}: {} [{}..{}]  (config {config}{})",
+        "decidertest {}: {} [{}..{}]  (config {config}{})",
         env!("CARGO_PKG_VERSION"),
         s.scope.what,
         &s.base[..s.base.len().min(12)],
         s.target.label(),
         profile.map(|p| format!(", profile {p}")).unwrap_or_default()
     );
-    // The files the `jevtest: changes` line counts; ignored ones apart.
+    // The files the `decidertest: changes` line counts; ignored ones apart.
     let ignore = crate::select::globset(&cfg.paths.ignore).unwrap_or_else(|_| globset::GlobSet::empty());
     let rs = s.files.iter().filter(|f| f.path().ends_with(".rs") && !ignore.is_match(f.path())).count();
     let ignored = if s.scope.ignored > 0 { format!(", +{} ignored", s.scope.ignored) } else { String::new() };
@@ -386,13 +386,13 @@ pub fn summary(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan, 
             kind(|e| *e == EvidenceKind::Dependency),
         );
         let _ = writeln!(o, "{}", coverage_line(s));
-        match &s.jev {
-            JevState::Off(_) => {
-                if let Some(n) = jev_notice(s, cfg) {
+        match &s.decider {
+            DeciderState::Off(_) => {
+                if let Some(n) = decider_notice(s, cfg) {
                     let _ = writeln!(o, "{n}");
                 }
             }
-            JevState::On { key_source, offline } => {
+            DeciderState::On { key_source, offline } => {
                 let groups_asked = s.stages.iter().find(|(n, _)| *n == "screen").map_or(0, |(_, u)| u.asked);
                 let groups_dropped = s.groups.iter().filter(|g| g.noul.is_some_and(|n| n < cfg.select.group_threshold)).count();
                 let _ = writeln!(
@@ -408,7 +408,7 @@ pub fn summary(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan, 
                     o,
                     "judging: {} tests judged in views [{}]; picked {}: top-{} (at most {:.0}% per view) {} (names {}, body {}), threshold (>= {}) {}; only by top-n {}, only by threshold {}; unjudged {}",
                     count(s, |c| c.judge == Judge::Judged),
-                    cfg.jev.views.join(", "),
+                    cfg.decider.views.join(", "),
                     count(s, |c| top(c) || thr(c)),
                     cfg.select.top_n,
                     cfg.select.top_fraction * 100.0,
@@ -425,7 +425,7 @@ pub fn summary(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan, 
                 for (stage, u) in &s.stages {
                     let _ = writeln!(
                         o,
-                        "jev {stage}: {} questions, {} cached{}, {} requests ({} split), {} in + {} out tokens, ${:.4}, {} ms",
+                        "decider {stage}: {} questions, {} cached{}, {} requests ({} split), {} in + {} out tokens, ${:.4}, {} ms",
                         u.asked,
                         u.cache_hits,
                         if u.uncached > 0 { format!(", {} uncached", u.uncached) } else { String::new() },
@@ -433,12 +433,12 @@ pub fn summary(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan, 
                         u.splits,
                         u.input_tokens,
                         u.output_tokens,
-                        u.est_cost_usd(),
+                        u.est_cost_usd(&cfg.decider.model),
                         u.wall_ms
                     );
                 }
-                let _ = writeln!(o, "jev: key from {src}{}", if *offline { ", offline (cache only)" } else { "" });
-                if let Some(n) = jev_notice(s, cfg) {
+                let _ = writeln!(o, "decider: key from {src}{}", if *offline { ", offline (cache only)" } else { "" });
+                if let Some(n) = decider_notice(s, cfg) {
                     let _ = writeln!(o, "{n}");
                 }
             }
@@ -496,7 +496,7 @@ pub fn list(s: &Selection) -> String {
     o
 }
 
-fn usage_json(stage: &str, u: &Usage) -> Value {
+fn usage_json(stage: &str, u: &Usage, model: &str) -> Value {
     json!({
         "stage": stage,
         "asked": u.asked,
@@ -507,7 +507,7 @@ fn usage_json(stage: &str, u: &Usage) -> Value {
         "input_tokens": u.input_tokens,
         "output_tokens": u.output_tokens,
         "ms": u.wall_ms as u64,
-        "est_cost_usd": u.est_cost_usd(),
+        "est_cost_usd": u.est_cost_usd(model),
         "failures": u.failures,
     })
 }
@@ -541,9 +541,9 @@ pub fn report(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan) -
             })
         })
         .collect();
-    let (jev_enabled, jev_off, key_source, offline) = match &s.jev {
-        JevState::On { key_source, offline } => (true, None, *key_source, *offline),
-        JevState::Off(why) => (false, Some(why.as_str()), None, false),
+    let (decider_enabled, decider_off, key_source, offline) = match &s.decider {
+        DeciderState::On { key_source, offline } => (true, None, *key_source, *offline),
+        DeciderState::Off(why) => (false, Some(why.as_str()), None, false),
     };
     let mut total = Usage::default();
     for (_, u) in &s.stages {
@@ -598,20 +598,20 @@ pub fn report(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan) -
             "only_threshold": count(s, |c| has_reason(c, "threshold") && !has_reason(c, "top-n:names") && !has_reason(c, "top-n:body")),
         },
         "filtersets_run": if s.full.is_some() { 0 } else { s.rule_runs.len() + cfg.tests.always.len() },
-        "jev": {
-            "enabled": jev_enabled,
-            "off_reason": jev_off,
+        "decider": {
+            "enabled": decider_enabled,
+            "off_reason": decider_off,
             "key_source": key_source,
             "offline": offline,
-            "views": cfg.jev.views,
+            "views": cfg.decider.views,
             "top_n": cfg.select.top_n,
             "top_fraction": cfg.select.top_fraction,
             "threshold": cfg.select.threshold,
             "group_threshold": cfg.select.group_threshold,
             "groups": s.groups.len(),
-            "error": s.jev_error,
-            "stages": s.stages.iter().map(|(n, u)| usage_json(n, u)).collect::<Vec<_>>(),
-            "total": usage_json("total", &total),
+            "error": s.decider_error,
+            "stages": s.stages.iter().map(|(n, u)| usage_json(n, u, &cfg.decider.model)).collect::<Vec<_>>(),
+            "total": usage_json("total", &total, &cfg.decider.model),
         },
         "filtersets": {"rules": s.rule_runs, "always": cfg.tests.always, "never": cfg.tests.never},
         "coverage": coverage_json(s),
@@ -698,7 +698,7 @@ pub fn explain(s: &Selection, cfg: &Config, pattern: &str) -> String {
                 syms.join(", "),
                 if c.must.is_some() { " → must".to_owned() } else { format!(" → boost +{BOOST}, skips screening") }
             ),
-            (None, Some((EvidenceKind::Dependency, whys))) => format!("dependency changed: {} → Jev judges it (no boost)", whys.join("; ")),
+            (None, Some((EvidenceKind::Dependency, whys))) => format!("dependency changed: {} → Decider judges it (no boost)", whys.join("; ")),
             (Some(Must::Package), _) => "whole package → must".to_owned(),
             _ => "none".to_owned(),
         };
@@ -707,7 +707,7 @@ pub fn explain(s: &Selection, cfg: &Config, pattern: &str) -> String {
         let screen = match c.screen {
             Screen::NotAsked if c.must.is_some() => "skipped (must)".to_owned(),
             Screen::NotAsked if c.gated => "skipped (gated out by coverage)".to_owned(),
-            Screen::NotAsked => "skipped (Jev off)".to_owned(),
+            Screen::NotAsked => "skipped (Decider off)".to_owned(),
             Screen::KeptEvidence => "kept without asking (a group member has static evidence or a coverage boost)".to_owned(),
             Screen::Single => "skipped (only test in its group; judged directly)".to_owned(),
             Screen::Kept | Screen::Dropped => {
@@ -716,7 +716,7 @@ pub fn explain(s: &Selection, cfg: &Config, pattern: &str) -> String {
                 format!("group Noul {n:.3} vs group_threshold {}: {verdict}", sel.group_threshold)
             }
             Screen::OverBudget => "not asked (max_questions reached)".to_owned(),
-            Screen::Failed => "Jev request failed".to_owned(),
+            Screen::Failed => "Decider request failed".to_owned(),
             Screen::Uncached => "not in cache (offline)".to_owned(),
         };
         let _ = writeln!(o, "  screening:  {screen}");
@@ -737,7 +737,7 @@ pub fn explain(s: &Selection, cfg: &Config, pattern: &str) -> String {
             }
             Judge::NotAsked => "not asked".to_owned(),
             Judge::OverBudget => "not asked (max_questions reached)".to_owned(),
-            Judge::Failed => "Jev request failed".to_owned(),
+            Judge::Failed => "Decider request failed".to_owned(),
             Judge::Uncached => "not in cache (offline)".to_owned(),
         };
         let _ = writeln!(o, "  judging:    {judge}");

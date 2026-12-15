@@ -1,12 +1,12 @@
-// `cargo jevtest`: pick the Rust tests worth running for a git diff.
-// Also built as the standalone `jevtest` binary (src/bin/jevtest.rs includes this file).
+// `cargo decidertest`: pick the Rust tests worth running for a git diff.
+// Also built as the standalone `decidertest` binary (src/bin/decidertest.rs includes this file).
 
 mod changes;
 mod config;
 mod coverage;
 mod evidence;
 mod git;
-mod jev;
+mod decider;
 mod manifest;
 mod outside;
 mod output;
@@ -21,12 +21,12 @@ use std::time::Instant;
 
 use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 
-use config::{ChangeMode, Config, Runner, WithoutJev};
+use config::{ChangeMode, Config, Runner, WithoutDecider};
 
 /// Run only the Rust tests your change can break: crate reach, static evidence, a per-test
-/// coverage map and TypeSafe Jev judgments, as a cargo-nextest (or cargo test) command.
+/// coverage map and Perplexity Decider judgments, as a cargo-nextest (or cargo test) command.
 #[derive(Parser)]
-#[command(name = "cargo-jevtest", bin_name = "cargo jevtest", version)]
+#[command(name = "cargo-decidertest", bin_name = "cargo decidertest", version)]
 struct Cli {
     #[command(subcommand)]
     cmd: Option<Cmd>,
@@ -46,15 +46,15 @@ enum Cmd {
     },
     /// Show every layer's verdict for each candidate test whose name or path contains PATTERN.
     Explain { pattern: String },
-    /// Write jevtest.toml (commented defaults) and print the AGENTS.md block.
+    /// Write decidertest.toml (commented defaults) and print the AGENTS.md block.
     Init {
-        /// Overwrite an existing jevtest.toml.
+        /// Overwrite an existing decidertest.toml.
         #[arg(long)]
         force: bool,
     },
-    /// Check git, cargo metadata, the runner, the API key and one tiny Jev call.
+    /// Check git, cargo metadata, the runner, the API key and one tiny Decider call.
     Doctor,
-    /// Manage the cache (Jev answers, the literal index of `paths.outside = "referenced"`).
+    /// Manage the cache (Decider answers, the literal index of `paths.outside = "referenced"`).
     Cache {
         #[command(subcommand)]
         action: CacheAction,
@@ -68,7 +68,7 @@ enum Cmd {
 
 #[derive(Subcommand)]
 enum CacheAction {
-    /// Delete every cached Jev answer and the literal index.
+    /// Delete every cached Decider answer and the literal index.
     Clear,
 }
 
@@ -77,7 +77,7 @@ enum CoverageAction {
     /// Run every test (one process each) under an instrumented build and write the map of which
     /// workspace functions each test executes. Needs cargo-nextest and LLVM tools matching rustc.
     Build {
-        /// Where to write the map (default: config `coverage.map`, `.jevtest/coverage.json.gz`).
+        /// Where to write the map (default: config `coverage.map`, `.decidertest/coverage.json.gz`).
         #[arg(long, value_name = "PATH")]
         out: Option<PathBuf>,
         /// Extra `cargo nextest run` arguments (filters, features, `--run-ignored all`).
@@ -141,10 +141,10 @@ struct Global {
     /// Only these paths or globs (repeatable); a listed file with no diff counts as wholly changed.
     #[arg(long, global = true, value_name = "PATH", num_args = 1..)]
     files: Vec<String>,
-    /// Config profile ([profile.NAME]); also env JEVTEST_PROFILE.
+    /// Config profile ([profile.NAME]); also env DECIDERTEST_PROFILE.
     #[arg(long, global = true, value_name = "NAME")]
     profile: Option<String>,
-    /// Config file (default: jevtest.toml, then .config/jevtest.toml at the repo root).
+    /// Config file (default: decidertest.toml, then .config/decidertest.toml at the repo root).
     #[arg(long, global = true, value_name = "PATH")]
     config: Option<PathBuf>,
     /// Output format.
@@ -153,13 +153,13 @@ struct Global {
     /// Also write the full JSON report here.
     #[arg(long, global = true, value_name = "PATH")]
     json: Option<PathBuf>,
-    /// Skip Jev: select by static layers (see `select.without_jev`).
+    /// Skip Decider: select by static layers (see `select.without_decider`).
     #[arg(long, global = true)]
-    no_jev: bool,
-    /// Use cached Jev answers only; uncached tests are selected unjudged.
+    no_decider: bool,
+    /// Use cached Decider answers only; uncached tests are selected unjudged.
     #[arg(long, global = true)]
     offline: bool,
-    /// Tests taken from the top of each Jev view.
+    /// Tests taken from the top of each Decider view.
     #[arg(long, global = true, value_name = "N")]
     top_n: Option<usize>,
     /// Cap each view's top picks at this share (0..1) of the tests it ranked.
@@ -177,41 +177,41 @@ struct Global {
     /// Test runner for the printed command.
     #[arg(long, global = true, value_enum)]
     runner: Option<Runner>,
-    /// Selection when Jev is off: reach (every reached test) or evidence (must + static evidence).
-    #[arg(long, global = true, value_name = "reach|evidence", value_parser = parse_without_jev)]
-    without_jev: Option<WithoutJev>,
+    /// Selection when Decider is off: reach (every reached test) or evidence (must + static evidence).
+    #[arg(long, global = true, value_name = "reach|evidence", value_parser = parse_without_decider)]
+    without_decider: Option<WithoutDecider>,
     /// More detail on stderr (changed files and items, selected tests).
     #[arg(short, long, global = true, action = ArgAction::Count)]
     verbose: u8,
 }
 
-fn parse_without_jev(s: &str) -> Result<WithoutJev, String> {
+fn parse_without_decider(s: &str) -> Result<WithoutDecider, String> {
     match s {
-        "reach" => Ok(WithoutJev::Reach),
-        "evidence" => Ok(WithoutJev::Evidence),
+        "reach" => Ok(WithoutDecider::Reach),
+        "evidence" => Ok(WithoutDecider::Evidence),
         _ => Err("expected `reach` or `evidence`".into()),
     }
 }
 
 /// Printed by `init`; docs/agents.md shows the same block.
-const AGENTS_BLOCK: &str = "<!-- jevtest -->
-## Tests: use jevtest
+const AGENTS_BLOCK: &str = "<!-- decidertest -->
+## Tests: use decidertest
 
-- Before you finish a change, run `cargo jevtest run` from the repo root. It runs only the tests your diff can break (cargo-nextest, else cargo test) and exits with the runner's code.
-- Red: fix the code (or the spec, and say which) and rerun `cargo jevtest run` until it is green. Never loosen or skip a failing test.
-- Why was a test picked or skipped? `cargo jevtest explain <PATTERN>`.
-- Machine-readable selection: `cargo jevtest --format json`.
+- Before you finish a change, run `cargo decidertest run` from the repo root. It runs only the tests your diff can break (cargo-nextest, else cargo test) and exits with the runner's code.
+- Red: fix the code (or the spec, and say which) and rerun `cargo decidertest run` until it is green. Never loosen or skip a failing test.
+- Why was a test picked or skipped? `cargo decidertest explain <PATTERN>`.
+- Machine-readable selection: `cargo decidertest --format json`.
 - Toolchain and `.config/nextest.toml` changes, and `Cargo.toml`/`Cargo.lock` changes beyond version stamps and dependency bumps, escalate to the full suite on their own; let it run.
 - The full suite still runs for releases and in CI.
-<!-- /jevtest -->";
+<!-- /decidertest -->";
 
 fn main() -> ExitCode {
     let mut args: Vec<OsString> = std::env::args_os().collect();
-    // The hidden target runner `coverage build` installs: `cargo-jevtest __cov-runner <bin> <args…>`.
+    // The hidden target runner `coverage build` installs: `cargo-decidertest __cov-runner <bin> <args…>`.
     if args.get(1).is_some_and(|a| a == coverage::RUNNER) {
         return coverage::runner(&args[2..]);
     }
-    if args.get(1).is_some_and(|a| a == "jevtest") {
+    if args.get(1).is_some_and(|a| a == "decidertest") {
         args.remove(1);
     }
     let cli = match Cli::try_parse_from(args) {
@@ -224,14 +224,14 @@ fn main() -> ExitCode {
     match run(cli) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("jevtest: {e}");
+            eprintln!("decidertest: {e}");
             ExitCode::from(1)
         }
     }
 }
 
 fn profile(g: &Global) -> Option<String> {
-    g.profile.clone().or_else(|| std::env::var("JEVTEST_PROFILE").ok().filter(|p| !p.is_empty()))
+    g.profile.clone().or_else(|| std::env::var("DECIDERTEST_PROFILE").ok().filter(|p| !p.is_empty()))
 }
 
 /// The change scope the flags ask for; flags without one leave `[changes]` in charge.
@@ -301,11 +301,11 @@ fn load_config(root: &Path, g: &Global) -> Result<Config, String> {
     if let Some(v) = g.runner {
         s.runner = v;
     }
-    if let Some(v) = g.without_jev {
-        s.without_jev = v;
+    if let Some(v) = g.without_decider {
+        s.without_decider = v;
     }
     // Env overrides for the endpoint (handy for proxies and for testing failover).
-    for (var, field) in [("TYPESAFE_BASE_URL", &mut cfg.jev.base_url), ("TYPESAFE_MODEL", &mut cfg.jev.model)] {
+    for (var, field) in [("DECIDERTEST_BASE_URL", &mut cfg.decider.base_url), ("DECIDERTEST_MODEL", &mut cfg.decider.model)] {
         if let Ok(v) = std::env::var(var)
             && !v.trim().is_empty()
         {
@@ -338,7 +338,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     let cfg = load_config(&root, g)?;
     let runner = cfg.select.runner.resolve();
     if cfg.select.runner == Runner::Auto && runner == Runner::Cargo {
-        eprintln!("jevtest: cargo-nextest not found; running cargo test (install: cargo install cargo-nextest --locked)");
+        eprintln!("decidertest: cargo-nextest not found; running cargo test (install: cargo install cargo-nextest --locked)");
     }
     let req = change_request(g)?;
     let ignore = select::globset(&cfg.paths.ignore)?;
@@ -346,7 +346,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     let scope = changes::resolve(&root, &cfg.changes, &req, &ignore)?;
     let scope_ms = resolving.elapsed().as_secs_f64() * 1000.0;
     eprintln!("{}", scope.line());
-    let sw = select::Switches { no_jev: g.no_jev, offline: g.offline };
+    let sw = select::Switches { no_decider: g.no_decider, offline: g.offline };
     let mut s = select::run(&root, &cfg, scope, &sw)?;
     s.timings.insert(0, ("changes", scope_ms));
     let extra: &[String] = match &cli.cmd {
@@ -376,19 +376,19 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 eprintln!("no tests worth running");
                 return Ok(ExitCode::SUCCESS);
             }
-            exec(&root, &plan.commands)
+            exec(&root.join(&s.ws.dir), &plan.commands)
         }
         _ => {
             if g.format == Format::Human || verbose {
                 summary();
             } else {
-                if (s.jev_error.is_some() || matches!(&s.jev, select::JevState::Off(why) if why == "no API key"))
-                    && let Some(n) = output::jev_notice(&s, &cfg)
+                if (s.decider_error.is_some() || matches!(&s.decider, select::DeciderState::Off(why) if why == "no API key"))
+                    && let Some(n) = output::decider_notice(&s, &cfg)
                 {
                     eprintln!("{n}");
                 }
                 for n in &plan.notes {
-                    eprintln!("jevtest: {n}");
+                    eprintln!("decidertest: {n}");
                 }
             }
             match g.format {
@@ -415,7 +415,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     }
 }
 
-/// Runs each command in turn (all of them, so every failure shows); exits with the first failing code.
+/// Runs each command in turn from the workspace root (all of them, so every failure shows); exits with the first failing code.
 fn exec(root: &Path, commands: &[Vec<String>]) -> Result<ExitCode, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut code = 0u8;
@@ -435,12 +435,12 @@ fn exec(root: &Path, commands: &[Vec<String>]) -> Result<ExitCode, String> {
 
 fn init(force: bool) -> Result<ExitCode, String> {
     let root = git::repo_root(Path::new(".")).or_else(|_| std::env::current_dir().map_err(|e| e.to_string()))?;
-    let path = root.join("jevtest.toml");
-    let existing = [path.clone(), root.join(".config/jevtest.toml")].into_iter().find(|p| p.exists());
+    let path = root.join("decidertest.toml");
+    let existing = [path.clone(), root.join(".config/decidertest.toml")].into_iter().find(|p| p.exists());
     if let Some(p) = existing
         && !force
     {
-        return Err(format!("{} already exists (use --force to overwrite jevtest.toml)", p.display()));
+        return Err(format!("{} already exists (use --force to overwrite decidertest.toml)", p.display()));
     }
     std::fs::write(&path, config::TEMPLATE).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
     eprintln!("wrote {}", path.display());
@@ -452,7 +452,7 @@ fn init(force: bool) -> Result<ExitCode, String> {
 fn cache_clear(g: &Global) -> Result<ExitCode, String> {
     let root = git::repo_root(Path::new(".")).or_else(|_| std::env::current_dir().map_err(|e| e.to_string()))?;
     let cfg = config::load(&root, g.config.as_deref(), profile(g).as_deref())?;
-    let dir = &cfg.jev.cache_dir;
+    let dir = &cfg.decider.cache_dir;
     let mut removed = 0usize;
     if let Ok(entries) = std::fs::read_dir(dir) {
         for e in entries.flatten() {
@@ -500,7 +500,7 @@ fn doctor(g: &Global) -> Result<ExitCode, String> {
         let ignore = select::globset(&cfg.paths.ignore)?;
         changes::resolve(&root, &cfg.changes, &change_request(g)?, &ignore)
     }) {
-        Ok(scope) => line(Some(true), "changes", scope.line().trim_start_matches("jevtest: changes = ").to_owned()),
+        Ok(scope) => line(Some(true), "changes", scope.line().trim_start_matches("decidertest: changes = ").to_owned()),
         Err(e) => line(None, "changes", format!("{e}; pick one with --uncommitted, --branch, --last N or --range A..B")),
     }
     let started = Instant::now();
@@ -514,7 +514,7 @@ fn doctor(g: &Global) -> Result<ExitCode, String> {
     }
     let cfg = match load_config(&root, g) {
         Ok(cfg) => {
-            let from = cfg.source.as_ref().map_or_else(|| "built-in defaults (run `cargo jevtest init`)".to_owned(), |p| p.display().to_string());
+            let from = cfg.source.as_ref().map_or_else(|| "built-in defaults (run `cargo decidertest init`)".to_owned(), |p| p.display().to_string());
             line(Some(true), "config", from);
             cfg
         }
@@ -545,29 +545,28 @@ fn doctor(g: &Global) -> Result<ExitCode, String> {
         },
     }
 
-    match cfg.jev.resolve_key() {
+    match cfg.decider.resolve_key() {
         None => {
             line(
                 None,
                 "api key",
                 format!(
                     "none: set {} or write the key to {}; without it selection uses static layers only",
-                    cfg.jev.key_env.join(" or "),
-                    cfg.jev.key_file.display()
+                    cfg.decider.key_env.join(" or "),
+                    cfg.decider.key_file.display()
                 ),
             );
         }
         Some((key, source)) => {
-            let (url, model) = cfg.jev.endpoint(source);
-            line(Some(true), "api key", format!("from {source}; {url} model {model}"));
-            let client = jev::Client::new(url, model, Some(key), cfg.jev.timeout_secs, &cfg.jev.cache_dir);
+            line(Some(true), "api key", format!("from {source}; {} model {}", cfg.decider.base_url, cfg.decider.model));
+            let client = decider::Client::from_config(&cfg.decider, Some(key));
             match client.ping() {
                 Ok(p) => line(
                     Some(true),
-                    "jev call",
+                    "decider call",
                     format!("{} ms, noul {:.3}, {} in + {} out tokens", p.ms, p.noul, p.input_tokens, p.output_tokens),
                 ),
-                Err(e) => line(Some(false), "jev call", e),
+                Err(e) => line(Some(false), "decider call", e),
             }
         }
     }

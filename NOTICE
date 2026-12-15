@@ -1,0 +1,14 @@
+decidertest
+
+decidertest is a variant of jevtest 0.3.1 by Aram Alipoor (aramalipoor),
+https://github.com/aramalipoor/rust-jevtest, https://crates.io/crates/jevtest,
+licensed MIT OR Apache-2.0.
+
+The crate reach, syn test discovery, static evidence, coverage map, change
+scopes, rules and command output are jevtest's work. decidertest replaces the
+TypeSafe Jev ranking step with Perplexity Decider. This repository keeps
+jevtest's full commit history, and its LICENSE-MIT and LICENSE-APACHE files
+are unchanged.
+
+decidertest is not affiliated with or endorsed by jevtest's author, TypeSafe
+or Perplexity.

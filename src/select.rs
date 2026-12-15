@@ -1,4 +1,4 @@
-//! The selection pipeline: intake, path policy, reach, discovery, static evidence, Jev screening
+//! The selection pipeline: intake, path policy, reach, discovery, static evidence, Decider screening
 //! and judging, and the selection policy. Every layer's verdict is kept per candidate test.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -8,11 +8,11 @@ use std::time::Instant;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use serde_json::{Value, json};
 
-use crate::config::{Config, CoveragePolicy, NonRust, OnJevError, Outside, StaticEvidence, WithoutJev};
+use crate::config::{Config, CoveragePolicy, NonRust, OnDeciderError, Outside, StaticEvidence, WithoutDecider};
 use crate::coverage::{self, COVER_BOOST, LooseFile};
 use crate::evidence::{self, ChangedItem, EvidenceKind, SourceFile, TestRef};
 use crate::git::{self, FileChange, Range, Source, Status, Target};
-use crate::jev::{self, Answer, Usage};
+use crate::decider::{self, Answer, Usage};
 use crate::manifest::{self, Verdict};
 use crate::outside;
 use crate::scan::{self, TestFn};
@@ -23,11 +23,11 @@ pub const BOOST: f64 = 0.2;
 
 /// Per-run switches from the command line that are not config keys.
 pub struct Switches {
-    pub no_jev: bool,
+    pub no_decider: bool,
     pub offline: bool,
 }
 
-/// Why a test must run, regardless of Jev.
+/// Why a test must run, regardless of Decider.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Must {
     /// The test's own lines changed.
@@ -73,7 +73,7 @@ pub fn is_static(kind: EvidenceKind) -> bool {
 /// Stage-1 (screening) verdict.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
-    /// Not screened: a must, or Jev was off.
+    /// Not screened: a must, or Decider was off.
     NotAsked,
     /// Kept without asking: a member of its group has static evidence.
     KeptEvidence,
@@ -109,7 +109,7 @@ pub struct Candidate {
     /// `None`: the coverage map does not know the test (or there is no map); else the changed
     /// functions it executes.
     pub coverage: Option<Vec<String>>,
-    /// Dropped by the coverage gate before Jev.
+    /// Dropped by the coverage gate before Decider.
     pub gated: bool,
     /// Ranking bonus: [`BOOST`] for static evidence, [`COVER_BOOST`] for coverage under
     /// `policy = "boost"`; a test with a bonus skips screening.
@@ -164,10 +164,10 @@ pub struct RuleFired {
     pub files: Vec<String>,
 }
 
-pub enum JevState {
-    /// Jev judged (or tried to): the key's source name, or `None` offline without a key.
+pub enum DeciderState {
+    /// Decider judged (or tried to): the key's source name, or `None` offline without a key.
     On { key_source: Option<&'static str>, offline: bool },
-    /// Jev skipped: why.
+    /// Decider skipped: why.
     Off(String),
 }
 
@@ -188,7 +188,7 @@ pub struct Selection {
     pub changed: Vec<usize>,
     /// (package, reverse-dependency hops); packages a rule names appear with 0.
     pub reached: Vec<(usize, u32)>,
-    /// `pkg: module::Item` lines given to Jev and the report.
+    /// `pkg: module::Item` lines given to Decider and the report.
     pub symbols: Vec<String>,
     pub items: Vec<ChangedItem>,
     /// Packages whose every test must run → why.
@@ -199,9 +199,9 @@ pub struct Selection {
     pub candidates: Vec<Candidate>,
     pub groups: Vec<Group>,
     pub stages: Vec<(&'static str, Usage)>,
-    pub jev: JevState,
-    /// Jev errors that triggered `on_jev_error`.
-    pub jev_error: Option<String>,
+    pub decider: DeciderState,
+    /// Decider errors that triggered `on_decider_error`.
+    pub decider_error: Option<String>,
     /// Why every test runs, when it does.
     pub full: Option<String>,
     /// Nextest filtersets OR'ed in by fired rules.
@@ -279,8 +279,8 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
         candidates: Vec::new(),
         groups: Vec::new(),
         stages: Vec::new(),
-        jev: JevState::Off(String::new()),
-        jev_error: None,
+        decider: DeciderState::Off(String::new()),
+        decider_error: None,
         full: None,
         rule_runs: Vec::new(),
         coverage: cov_state,
@@ -299,7 +299,8 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
     let mut outside: Vec<String> = Vec::new();
     let mut outside_gitlink: Vec<bool> = Vec::new();
     let mut path_deps = PathDeps::default();
-    let root_pkg = ws.packages.iter().position(|p| p.dir.is_empty());
+    let root_pkg = ws.packages.iter().position(|p| p.dir == ws.dir);
+    let (ws_manifest, ws_lock) = (ws.file("Cargo.toml"), ws.file("Cargo.lock"));
     for f in &files {
         let mut paths: Vec<&str> = f.new_path.iter().chain(&f.old_path).map(String::as_str).collect();
         paths.dedup();
@@ -332,7 +333,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
                 let pdir = &ws.packages[pkg].dir;
                 if pdir.is_empty() { path } else { &path[pdir.len() + 1..] }
             };
-            if path == "Cargo.toml" || path == "Cargo.lock" || owner.is_some_and(|p| rel(p) == "Cargo.toml") {
+            if path == ws_manifest || path == ws_lock || owner.is_some_and(|p| rel(p) == "Cargo.toml") {
                 let old = if f.old_path.as_deref() == Some(path) && !matches!(f.status, Status::Added | Status::Untracked) {
                     if old_src.is_none() {
                         old_src = Some(Source::at(root, &out.base)?);
@@ -343,8 +344,8 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
                 };
                 let new = if f.new_path.as_deref() == Some(path) { new_src.read(path) } else { None };
                 let verdict = match (path, owner) {
-                    ("Cargo.toml", _) => manifest::root(old.as_deref(), new.as_deref(), ws, root_pkg),
-                    ("Cargo.lock", _) => manifest::lockfile(old.as_deref(), new.as_deref(), ws),
+                    (p, _) if p == ws_manifest => manifest::root(old.as_deref(), new.as_deref(), ws, root_pkg),
+                    (p, _) if p == ws_lock => manifest::lockfile(old.as_deref(), new.as_deref(), ws),
                     (_, Some(pkg)) => manifest::member(old.as_deref(), new.as_deref(), ws, pkg),
                     (_, None) => unreachable!("a member manifest has an owner"),
                 };
@@ -404,7 +405,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
                 continue;
             }
             if !path.ends_with(".rs") {
-                continue; // non_rust = "jev": the package counts as changed; Jev reads the diff.
+                continue; // non_rust = "decider": the package counts as changed; Decider reads the diff.
             }
             if f.new_path.as_deref() == Some(path) {
                 rust_new = Some(pkg);
@@ -476,7 +477,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
         Outside::Referenced if !outside.is_empty() => {
             let all = listing.insert(new_src.files(root)?);
             let finder = outside::Finder::new(&outside, &outside_gitlink);
-            let index = outside::Index::new(&cfg.jev.cache_dir);
+            let index = outside::Index::new(&cfg.decider.cache_dir);
             // (package, listing index) of every Rust file of every package, each scanned once.
             let scanned: Vec<(usize, usize)> =
                 (0..ws.packages.len()).flat_map(|pkg| rust_files(all, &ws.packages[pkg].dir).into_iter().map(move |i| (pkg, i))).collect();
@@ -712,7 +713,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
         };
     }
 
-    // Layers 6 and 7: Jev.
+    // Layers 6 and 7: Decider.
     let open: Vec<usize> = (0..candidates.len()).filter(|&i| candidates[i].must.is_none() && !candidates[i].gated).collect();
     let mut groups: Vec<Group> = Vec::new();
     {
@@ -734,43 +735,42 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
         }
     }
 
-    out.jev = if sw.no_jev {
-        JevState::Off("--no-jev".into())
+    out.decider = if sw.no_decider {
+        DeciderState::Off("--no-decider".into())
     } else {
-        match cfg.jev.resolve_key() {
+        match cfg.decider.resolve_key() {
             Some((key, source)) => {
-                let (url, model) = cfg.jev.endpoint(source);
                 let key = (!sw.offline).then_some(key);
-                let client = jev::Client::new(url, model, key, cfg.jev.timeout_secs, &cfg.jev.cache_dir);
+                let client = decider::Client::from_config(&cfg.decider, key);
                 if !open.is_empty() {
                     judge_all(root, cfg, &mut out, &client, &mut candidates, &mut groups, &mut new_src)?;
                 }
-                JevState::On { key_source: Some(source), offline: sw.offline }
+                DeciderState::On { key_source: Some(source), offline: sw.offline }
             }
             None if sw.offline => {
-                let client = jev::Client::new(&cfg.jev.base_url, &cfg.jev.model, None, cfg.jev.timeout_secs, &cfg.jev.cache_dir);
+                let client = decider::Client::from_config(&cfg.decider, None);
                 if !open.is_empty() {
                     judge_all(root, cfg, &mut out, &client, &mut candidates, &mut groups, &mut new_src)?;
                 }
-                JevState::On { key_source: None, offline: true }
+                DeciderState::On { key_source: None, offline: true }
             }
-            None => JevState::Off("no API key".into()),
+            None => DeciderState::Off("no API key".into()),
         }
     };
 
-    laps.mark("jev");
+    laps.mark("decider");
 
     // Layer 8: policy.
     let failure = out.stages.iter().find_map(|(_, u)| u.failures.first().cloned());
     if let Some(what) = failure {
-        match sel.on_jev_error {
-            OnJevError::Fail => return Err(format!("Jev failed: {what} (on_jev_error = \"fail\")")),
-            OnJevError::Full => {
-                out.full = Some(format!("Jev failed: {what} (on_jev_error = \"full\")"));
+        match sel.on_decider_error {
+            OnDeciderError::Fail => return Err(format!("Decider failed: {what} (on_decider_error = \"fail\")")),
+            OnDeciderError::Full => {
+                out.full = Some(format!("Decider failed: {what} (on_decider_error = \"full\")"));
             }
-            OnJevError::Reach => {}
+            OnDeciderError::Reach => {}
         }
-        out.jev_error = Some(what);
+        out.decider_error = Some(what);
     }
     // Per view, take the top `top_n`, but never more than `top_fraction` of the tests that view
     // ranked: a fixed 30 is a narrow cut of 1,000 judged tests and half of 60.
@@ -779,7 +779,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
         sel.top_n.min((sel.top_fraction * pool as f64).ceil() as usize)
     };
     let top_n = [top(0), top(1)];
-    let jev_off = matches!(out.jev, JevState::Off(_));
+    let decider_off = matches!(out.decider, DeciderState::Off(_));
     for c in &mut candidates {
         if let Some(m) = c.must {
             c.reasons.push(m.as_str());
@@ -790,17 +790,17 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
             c.reasons.push("not-covered");
             continue;
         }
-        if jev_off {
-            match sel.without_jev {
-                WithoutJev::Reach => c.reasons.push("reach"),
-                WithoutJev::Evidence if c.evidence.is_some() => c.reasons.push("evidence"),
-                WithoutJev::Evidence => c.reasons.push("no-evidence"),
+        if decider_off {
+            match sel.without_decider {
+                WithoutDecider::Reach => c.reasons.push("reach"),
+                WithoutDecider::Evidence if c.evidence.is_some() => c.reasons.push("evidence"),
+                WithoutDecider::Evidence => c.reasons.push("no-evidence"),
             }
             c.selected = c.reasons[0] != "no-evidence";
             continue;
         }
-        if out.jev_error.is_some() && sel.on_jev_error == OnJevError::Reach {
-            c.reasons.push("jev-error");
+        if out.decider_error.is_some() && sel.on_decider_error == OnDeciderError::Reach {
+            c.reasons.push("decider-error");
             c.selected = true;
             continue;
         }
@@ -808,7 +808,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
             (Screen::Dropped, _) => c.reasons.push("screened-out"),
             (Screen::OverBudget, _) | (_, Judge::OverBudget) => c.reasons.push("unjudged"),
             (Screen::Uncached, _) | (_, Judge::Uncached) => c.reasons.push("uncached"),
-            (Screen::Failed, _) | (_, Judge::Failed) => c.reasons.push("jev-failed"),
+            (Screen::Failed, _) | (_, Judge::Failed) => c.reasons.push("decider-failed"),
             (_, Judge::Judged) => {
                 if c.ranks[0].is_some_and(|r| r <= top_n[0]) {
                     c.reasons.push("top-n:names");
@@ -825,7 +825,9 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
             }
             _ => c.reasons.push("unjudged"),
         }
-        c.selected = !matches!(c.reasons[0], "screened-out" | "below-cut" | "jev-failed");
+        // A test whose question failed is selected: a failure must never shrink the selection,
+        // even one that did not reach `decider_error`.
+        c.selected = !matches!(c.reasons[0], "screened-out" | "below-cut");
     }
 
     if sel.max_tests > 0 {
@@ -894,12 +896,12 @@ impl PathDeps {
     fn lookup(&mut self, root: &Path, ws: &Workspace, src: &mut Source, dir: &str) -> Option<(String, Vec<usize>)> {
         let manifest: toml::Table = src.read(&format!("{dir}/Cargo.toml"))?.parse().ok()?;
         let name = manifest.get("package")?.get("name")?.as_str()?.to_owned();
-        let members = match self.lock.get_or_insert_with(|| src.read("Cargo.lock")) {
+        let members = match self.lock.get_or_insert_with(|| src.read(&ws.file("Cargo.lock"))) {
             Some(lock) => manifest::path_dependents(lock, &name, ws)?,
             None => {
                 let deps = self.metadata.get_or_insert_with(|| {
                     ws.path_deps(root).unwrap_or_else(|e| {
-                        eprintln!("jevtest: {e}; path dependencies count as outside every package");
+                        eprintln!("decidertest: {e}; path dependencies count as outside every package");
                         Vec::new()
                     })
                 });
@@ -953,19 +955,25 @@ fn judge_all(
     root: &Path,
     cfg: &Config,
     out: &mut Selection,
-    client: &jev::Client,
+    client: &decider::Client,
     candidates: &mut [Candidate],
     groups: &mut [Group],
     src: &mut Source,
 ) -> Result<(), String> {
-    let j = &cfg.jev;
+    let j = &cfg.decider;
     let ws = &out.ws;
     let diff = git::context_diff(root, &out.base, &out.target, &out.files, src)?;
-    let cut = jev::truncate(&diff, j.max_state_chars);
+    // `max_state_chars` bounds the whole state: changed symbols take at most a quarter of it, the
+    // diff the rest (state plus one question must stay under the 256K-token context).
+    let symbols = decider::capped_list(&out.symbols, j.max_state_chars / 4);
+    let used: usize = symbols.iter().map(|s| s.len() + 4).sum();
+    let diff_chars = j.max_state_chars.saturating_sub(used);
+    let cut = decider::truncate(&diff, diff_chars);
     let diff = if cut.len() < diff.len() { format!("{cut}\n[diff truncated]") } else { diff };
+    let packages: Vec<String> = out.changed.iter().map(|&p| ws.packages[p].name.clone()).collect();
     let state = json!({"change": {
-        "changed_packages": out.changed.iter().map(|&p| ws.packages[p].name.as_str()).collect::<Vec<_>>(),
-        "changed_symbols": out.symbols,
+        "changed_packages": decider::capped_list(&packages, 4000),
+        "changed_symbols": symbols,
         "diff": diff,
     }});
     let mut budget = j.max_questions;
@@ -984,8 +992,8 @@ fn judge_all(
             budget -= 1;
             asked.push(g);
             let names: Vec<&str> = group.members.iter().map(|&i| candidates[i].test.name.as_str()).collect();
-            let context = jev::truncate(&group.context, j.max_group_chars);
-            questions.push(jev::group_question(&ws.packages[group.pkg].name, &group.file, &group.module, &names, context));
+            let context = decider::truncate(&group.context, j.max_group_chars);
+            questions.push(decider::group_question(&ws.packages[group.pkg].name, &group.file, &group.module, &names, context, j.max_group_chars));
             Screen::NotAsked
         };
         for &i in &group.members {
@@ -1010,7 +1018,7 @@ fn judge_all(
         let failed = !usage.failures.is_empty();
         out.stages.push(("screen", usage));
         if failed {
-            // Selection falls back to `on_jev_error`; judging would only fail the same way.
+            // Selection falls back to `on_decider_error`; judging would only fail the same way.
             return Ok(());
         }
     }
@@ -1032,9 +1040,9 @@ fn judge_all(
         let package = &ws.packages[c.pkg].name;
         for &v in &views {
             questions.push(if v == 0 {
-                jev::names_question(package, &c.test)
+                decider::names_question(package, &c.test)
             } else {
-                jev::body_question(package, &c.test, j.max_test_chars)
+                decider::body_question(package, &c.test, j.max_test_chars)
             });
         }
     }
@@ -1049,7 +1057,10 @@ fn judge_all(
                 c.nouls[v] = Some(*n);
             }
         }
-        c.judge = if c.nouls.iter().any(Option::is_some) {
+        // Judged only when every view answered: a test scored on one view of two (the other
+        // uncached offline, or failed) would rank on half its evidence, so it stays unjudged
+        // (selected) instead.
+        c.judge = if answers.iter().all(|a| matches!(a, Answer::Noul(_))) {
             Judge::Judged
         } else if answers.contains(&Answer::Failed) {
             Judge::Failed
@@ -1062,7 +1073,8 @@ fn judge_all(
     out.stages.push(("judge", usage));
 
     for &v in &views {
-        let mut order: Vec<usize> = judged.iter().copied().filter(|&i| candidates[i].nouls[v].is_some()).collect();
+        let mut order: Vec<usize> =
+            judged.iter().copied().filter(|&i| candidates[i].judge == Judge::Judged && candidates[i].nouls[v].is_some()).collect();
         let key = |i: usize| (candidates[i].nouls[v].unwrap_or(0.0) + candidates[i].boost()).min(1.0);
         order.sort_by(|&a, &b| key(b).total_cmp(&key(a)).then(a.cmp(&b)));
         for (rank, &i) in order.iter().enumerate() {

@@ -53,7 +53,7 @@ impl Scope {
         let s = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
         let ignored = if self.ignored > 0 { format!(" (+{} ignored)", self.ignored) } else { String::new() };
         let of = self.files_of.map(|n| format!(" of {n} (--files)")).unwrap_or_default();
-        format!("jevtest: changes = {} ({}) · {}{ignored}{of}, {}", self.what, self.why, s(self.files, "file"), s(self.lines, "line"))
+        format!("decidertest: changes = {} ({}) · {}{ignored}{of}, {}", self.what, self.why, s(self.files, "file"), s(self.lines, "line"))
     }
 
     pub fn report(&self) -> Value {

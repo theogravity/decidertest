@@ -30,9 +30,10 @@ pub const MAP_VERSION: u32 = 1;
 /// `argv[1]` that turns this binary into the target runner `coverage build` installs.
 pub const RUNNER: &str = "__cov-runner";
 /// Where the runner puts each test's profile directory.
-const DIR_ENV: &str = "JEVTEST_COV_DIR";
-/// Score bonus for covered tests under `policy = "boost"`.
-pub const COVER_BOOST: f64 = 0.3;
+const DIR_ENV: &str = "DECIDERTEST_COV_DIR";
+/// Score bonus for covered tests under `policy = "boost"`; below `select.threshold` (0.3), so a
+/// covered test still needs a yes-probability of 0.1 (jevtest: 0.3 against a 0.85 threshold).
+pub const COVER_BOOST: f64 = 0.2;
 /// Source files outside the workspace, skipped by `llvm-cov export` to keep its output small
 /// (everything else outside the workspace is dropped when mapping).
 const FOREIGN_FILES: &str = r"/rustc/|/\.cargo/registry/|/\.cargo/git/|/\.rustup/|/lib/rustlib/";
@@ -77,7 +78,7 @@ impl Map {
             .map_err(|e| format!("cannot decompress {}: {e}", path.display()))?;
         let map: Map = serde_json::from_slice(&text).map_err(|e| format!("cannot parse {}: {e}", path.display()))?;
         if map.version != MAP_VERSION {
-            return Err(format!("{} is map version {}; this jevtest reads {MAP_VERSION} (rebuild it)", path.display(), map.version));
+            return Err(format!("{} is map version {}; this decidertest reads {MAP_VERSION} (rebuild it)", path.display(), map.version));
         }
         Ok(map)
     }
@@ -202,7 +203,7 @@ pub fn open(root: &Path, cfg: &Coverage, base: &str) -> (Option<Map>, State) {
     }
     let path = root.join(&cfg.map);
     if !path.is_file() {
-        st.reason = Some("no map (cargo jevtest coverage build)".into());
+        st.reason = Some("no map (cargo decidertest coverage build)".into());
         return (None, st);
     }
     let map = match Map::load(&path) {
@@ -384,12 +385,12 @@ pub fn n_commits(n: u64) -> String {
 // ---------------------------------------------------------------------------------------------
 // The target runner.
 
-/// `cargo-jevtest __cov-runner <test binary> <args…>`: under `coverage build`, points the test's
+/// `cargo-decidertest __cov-runner <test binary> <args…>`: under `coverage build`, points the test's
 /// `LLVM_PROFILE_FILE` at its own directory (with a `meta.json` naming the test), then `exec`s the
 /// binary. Listing invocations run untouched.
 pub fn runner(args: &[OsString]) -> ExitCode {
     let Some((bin, rest)) = args.split_first() else {
-        eprintln!("jevtest {RUNNER}: missing the test binary");
+        eprintln!("decidertest {RUNNER}: missing the test binary");
         return ExitCode::from(2);
     };
     let mut cmd = Command::new(bin);
@@ -401,7 +402,7 @@ pub fn runner(args: &[OsString]) -> ExitCode {
         let tdir = Path::new(&dir).join(test_key(&binary_id, &name));
         let meta = serde_json::json!({"package": package, "binary_id": binary_id, "name": name, "binary": bin.to_string_lossy()});
         if let Err(e) = std::fs::create_dir_all(&tdir).and_then(|()| std::fs::write(tdir.join("meta.json"), meta.to_string())) {
-            eprintln!("jevtest {RUNNER}: cannot record {name}: {e}");
+            eprintln!("decidertest {RUNNER}: cannot record {name}: {e}");
         }
         cmd.env("LLVM_PROFILE_FILE", tdir.join("%p.profraw"));
     }
@@ -427,7 +428,7 @@ fn test_identity(bin: &OsString, rest: &[OsString]) -> Option<(String, String)> 
 fn exec(mut cmd: Command) -> ExitCode {
     use std::os::unix::process::CommandExt;
     let e = cmd.exec();
-    eprintln!("jevtest {RUNNER}: cannot run the test binary: {e}");
+    eprintln!("decidertest {RUNNER}: cannot run the test binary: {e}");
     ExitCode::from(126)
 }
 
@@ -436,7 +437,7 @@ fn exec(mut cmd: Command) -> ExitCode {
     match cmd.status() {
         Ok(s) => ExitCode::from(s.code().map_or(1, |c| c.clamp(0, 255) as u8)),
         Err(e) => {
-            eprintln!("jevtest {RUNNER}: cannot run the test binary: {e}");
+            eprintln!("decidertest {RUNNER}: cannot run the test binary: {e}");
             ExitCode::from(126)
         }
     }
@@ -546,7 +547,7 @@ impl Llvm {
             }
         }
         Err(format!(
-            "no llvm-profdata + llvm-cov for LLVM {want} (rustc {} uses LLVM {}); tried {}. Fix: `rustup component add llvm-tools`, or set coverage.llvm_bin = \"/path/to/llvm/bin\" (LLVM {want}) in jevtest.toml",
+            "no llvm-profdata + llvm-cov for LLVM {want} (rustc {} uses LLVM {}); tried {}. Fix: `rustup component add llvm-tools`, or set coverage.llvm_bin = \"/path/to/llvm/bin\" (LLVM {want}) in decidertest.toml",
             rustc.release,
             rustc.llvm,
             tried.join(", ")
@@ -695,7 +696,7 @@ fn exported(llvm: &Llvm, profile: &Path, object: &Path, root: &Path) -> Result<V
     Ok(out)
 }
 
-/// A symbol in the jevtest item form, for functions syn cannot place: `rustc-demangle`, then
+/// A symbol in the decidertest item form, for functions syn cannot place: `rustc-demangle`, then
 /// `Type::method` or `name` (generics, hashes and closures dropped).
 fn reduce(symbol: &str) -> String {
     // PGO names of local symbols carry a `file;` prefix.
@@ -757,17 +758,17 @@ pub fn build(root: &Path, cfg: &Coverage, out: Option<&Path>, args: &[String]) -
     let commit = git::rev_parse(root, "HEAD")?;
     let short = &commit[..12];
     if !git::git(root, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty() {
-        eprintln!("jevtest: warning: uncommitted changes; the map is stamped with HEAD {short} but built from the working tree");
+        eprintln!("decidertest: warning: uncommitted changes; the map is stamped with HEAD {short} but built from the working tree");
     }
     let path = out.map_or_else(|| root.join(&cfg.map), Path::to_path_buf);
-    let target = ws.target_dir.join("jevtest-cov");
+    let target = ws.target_dir.join("decidertest-cov");
     let profiles = target.join("profiles");
     let tests_dir = profiles.join("tests");
     let _ = std::fs::remove_dir_all(&profiles);
     std::fs::create_dir_all(&tests_dir).map_err(|e| format!("cannot create {}: {e}", tests_dir.display()))?;
-    let exe = std::env::current_exe().map_err(|e| format!("cannot locate jevtest itself: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| format!("cannot locate decidertest itself: {e}"))?;
     let exe = exe.to_str().filter(|s| !s.contains(char::is_whitespace)).ok_or_else(|| {
-        format!("the jevtest binary path {} contains whitespace or non-UTF-8; cargo cannot use it as a target runner", exe.display())
+        format!("the decidertest binary path {} contains whitespace or non-UTF-8; cargo cannot use it as a target runner", exe.display())
     })?;
     let runner_var = format!("CARGO_TARGET_{}_RUNNER", rustc.host.to_uppercase().replace(['-', '.'], "_"));
 
@@ -884,7 +885,7 @@ pub fn build(root: &Path, cfg: &Coverage, out: Option<&Path>, args: &[String]) -
         let export = match export {
             Ok(e) => e,
             Err(e) => {
-                eprintln!("jevtest: warning: skipping {}: {e}", object.display());
+                eprintln!("decidertest: warning: skipping {}: {e}", object.display());
                 continue;
             }
         };
@@ -931,7 +932,7 @@ pub fn build(root: &Path, cfg: &Coverage, out: Option<&Path>, args: &[String]) -
             Ok(n) => n,
             Err(e) => {
                 failed += 1;
-                eprintln!("jevtest: warning: {} {}: {e}", r.meta.binary_id, r.meta.name);
+                eprintln!("decidertest: warning: {} {}: {e}", r.meta.binary_id, r.meta.name);
                 continue;
             }
         };
@@ -976,7 +977,7 @@ pub fn build(root: &Path, cfg: &Coverage, out: Option<&Path>, args: &[String]) -
 pub fn info(root: &Path, cfg: &Coverage) -> Result<(), String> {
     let path = root.join(&cfg.map);
     if !path.is_file() {
-        return Err(format!("no coverage map at {}; build one with `cargo jevtest coverage build`", path.display()));
+        return Err(format!("no coverage map at {}; build one with `cargo decidertest coverage build`", path.display()));
     }
     let map = Map::load(&path)?;
     let size = std::fs::metadata(&path).map_or(0, |m| m.len());
@@ -997,7 +998,7 @@ pub fn info(root: &Path, cfg: &Coverage) -> Result<(), String> {
     println!("functions:  {} in {} files", map.functions.len(), files.len());
     println!("size:       {:.1} KiB", size as f64 / 1024.0);
     if let Some(why) = age.stale {
-        eprintln!("jevtest: warning: stale map ({why}); policy gate/must runs as boost until you rebuild it (cargo jevtest coverage build)");
+        eprintln!("decidertest: warning: stale map ({why}); policy gate/must runs as boost until you rebuild it (cargo decidertest coverage build)");
     }
     Ok(())
 }

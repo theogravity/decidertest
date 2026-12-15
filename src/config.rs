@@ -1,4 +1,4 @@
-//! `jevtest.toml`: schema, discovery, `[profile.X]` overlays and API-key resolution.
+//! `decidertest.toml`: schema, discovery, `[profile.X]` overlays and API-key resolution.
 //!
 //! Precedence: built-in defaults < file top level < `[profile.X]` < CLI flags (main.rs assigns
 //! fields after [`load`]).
@@ -8,18 +8,22 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_MODEL: &str = "jev-latest";
-pub const DEFAULT_BASE_URL: &str = "https://api.typesafe.ai/v1";
-/// Env var whose key routes requests through the Vercel AI Gateway.
-pub const GATEWAY_KEY_ENV: &str = "AI_GATEWAY_API_KEY";
-pub const GATEWAY_MODEL: &str = "typesafe-ai/jev";
-pub const GATEWAY_BASE_URL: &str = "https://ai-gateway.vercel.sh/typesafe/v1";
-/// Source name returned by [`Jev::resolve_key`] when the key came from `key_file`.
+/// A versioned model, so thresholds stay calibrated; the `-latest` aliases move.
+pub const DEFAULT_MODEL: &str = "pplx-decider-v1.3";
+pub const DEFAULT_BASE_URL: &str = "https://api.perplexity.ai/v1";
+pub const DEFAULT_KEY_ENV: &str = "PERPLEXITY_API_KEY";
+/// Source name returned by [`Decider::resolve_key`] when the key came from `key_file`.
 pub const KEY_FILE_SOURCE: &str = "key_file";
-/// Source name returned by [`Jev::resolve_key`] for an env var in `key_env` other than the two
-/// defaults (which are returned by name).
+/// Source name returned by [`Decider::resolve_key`] for an env var in `key_env` other than the
+/// default (which is returned by name).
 pub const KEY_ENV_SOURCE: &str = "key_env";
-/// Valid entries of `jev.views`.
+/// The Decisions API allows 10 requests per second per organization.
+pub const MAX_REQUESTS_PER_SECOND: u32 = 10;
+/// `state` plus one question must stay under 256K input tokens. Code runs 3 to 4 chars per token,
+/// but odd text can run near 1 (measured: 1.2), so these caps keep 250K chars in all.
+pub const MAX_STATE_CHARS: usize = 200_000;
+pub const MAX_QUESTION_CHARS: usize = 50_000;
+/// Valid entries of `decider.views`.
 pub const VIEWS: [&str; 2] = ["names", "body"];
 
 #[derive(Debug, Clone, Default)]
@@ -29,7 +33,7 @@ pub struct Config {
     pub paths: Paths,
     pub rules: Vec<Rule>,
     pub tests: Tests,
-    pub jev: Jev,
+    pub decider: Decider,
     pub coverage: Coverage,
     /// The file the settings came from; `None` = built-in defaults.
     pub source: Option<PathBuf>,
@@ -48,8 +52,8 @@ pub struct Select {
     pub call_graph_depth: u8,
     pub reach_depth: usize,
     pub non_rust: NonRust,
-    pub on_jev_error: OnJevError,
-    pub without_jev: WithoutJev,
+    pub on_decider_error: OnDeciderError,
+    pub without_decider: WithoutDecider,
     pub runner: Runner,
 }
 
@@ -58,7 +62,10 @@ impl Default for Select {
         Self {
             top_n: 30,
             top_fraction: 0.25,
-            threshold: 0.85,
+            // docs/agents.md, "Threshold": above the 0.2 static-evidence boost, so evidence alone
+            // never passes, and low enough for Decider's conservative yes-probabilities (Jev's
+            // 0.85 is rarely reached).
+            threshold: 0.3,
             group_threshold: 0.1,
             max_tests: 0,
             min_tests: 0,
@@ -66,8 +73,8 @@ impl Default for Select {
             call_graph_depth: 2,
             reach_depth: 0,
             non_rust: NonRust::WholePackage,
-            on_jev_error: OnJevError::Reach,
-            without_jev: WithoutJev::Reach,
+            on_decider_error: OnDeciderError::Reach,
+            without_decider: WithoutDecider::Reach,
             runner: Runner::Auto,
         }
     }
@@ -139,21 +146,21 @@ pub enum StaticEvidence {
 #[serde(rename_all = "kebab-case")]
 pub enum NonRust {
     WholePackage,
-    Jev,
+    Decider,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum OnJevError {
+pub enum OnDeciderError {
     Reach,
     Full,
     Fail,
 }
 
-/// What to select when Jev is off (no key, `--no-jev`).
+/// What to select when Decider is off (no key, `--no-decider`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum WithoutJev {
+pub enum WithoutDecider {
     /// Every test in reached crates.
     Reach,
     /// Only must-runs, tests with static evidence, rules and `tests.always`.
@@ -230,7 +237,7 @@ impl Default for Paths {
 
 /// `[[rule]]`: when any `when` glob matches a changed file, run the `run` filtersets, the whole
 /// `packages` (reaching their reverse dependencies unless `reach = false`), or everything
-/// (`full`). A rule adds to jevtest's own handling of the file; `exclusive = true` replaces it.
+/// (`full`). A rule adds to decidertest's own handling of the file; `exclusive = true` replaces it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Rule {
@@ -238,7 +245,7 @@ pub struct Rule {
     pub run: Vec<String>,
     pub packages: Vec<String>,
     pub full: bool,
-    /// The rule's must-runs replace jevtest's own handling of the matched file (the non-Rust
+    /// The rule's must-runs replace decidertest's own handling of the matched file (the non-Rust
     /// whole-package run, the `referenced` match, the changed items of a `.rs` file).
     pub exclusive: bool,
     /// `packages` reach their reverse dependencies, as a changed package does.
@@ -260,8 +267,9 @@ pub struct Tests {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct Jev {
+pub struct Decider {
     pub model: String,
+    /// The Decisions endpoint is `{base_url}/decisions`.
     pub base_url: String,
     pub key_env: Vec<String>,
     /// `~` is expanded by [`load`].
@@ -270,6 +278,8 @@ pub struct Jev {
     pub views: Vec<String>,
     pub batch: usize,
     pub concurrency: usize,
+    /// Request starts per second, at most [`MAX_REQUESTS_PER_SECOND`].
+    pub requests_per_second: u32,
     pub max_questions: usize,
     pub max_state_chars: usize,
     pub max_test_chars: usize,
@@ -279,29 +289,30 @@ pub struct Jev {
     pub cache_dir: PathBuf,
 }
 
-impl Default for Jev {
+impl Default for Decider {
     fn default() -> Self {
         Self {
             model: DEFAULT_MODEL.into(),
             base_url: DEFAULT_BASE_URL.into(),
-            key_env: strings(&["TYPESAFE_API_KEY", GATEWAY_KEY_ENV]),
-            key_file: "~/.config/jevtest/typesafe.key".into(),
+            key_env: strings(&[DEFAULT_KEY_ENV]),
+            key_file: "~/.config/decidertest/api_key".into(),
             views: strings(&VIEWS),
             batch: 100,
-            concurrency: 4,
-            max_questions: 6000,
+            concurrency: 8,
+            requests_per_second: 5,
+            max_questions: 12000,
             max_state_chars: 24000,
             max_test_chars: 800,
             max_group_chars: 600,
-            timeout_secs: 30,
-            cache_dir: "~/.cache/jevtest".into(),
+            timeout_secs: 60,
+            cache_dir: "~/.cache/decidertest".into(),
         }
     }
 }
 
-impl Jev {
+impl Decider {
     /// The API key: the first non-empty env var in `key_env` order, then the contents of
-    /// `key_file`. Returns the key (trimmed) and where it came from — the env var name or
+    /// `key_file`. Returns the key (trimmed) and where it came from: the env var name or
     /// [`KEY_FILE_SOURCE`]. Never log the key itself.
     pub fn resolve_key(&self) -> Option<(String, &'static str)> {
         for name in &self.key_env {
@@ -313,19 +324,6 @@ impl Jev {
         }
         let key = trimmed(std::fs::read_to_string(&self.key_file).ok()?)?;
         Some((key, KEY_FILE_SOURCE))
-    }
-
-    /// Effective `(base_url, model)` for a key from `source`: a key from [`GATEWAY_KEY_ENV`]
-    /// moves a default `base_url`/`model` to the Vercel AI Gateway; explicit values stay.
-    pub fn endpoint(&self, source: &str) -> (&str, &str) {
-        let gateway = source == GATEWAY_KEY_ENV;
-        let base_url = if gateway && self.base_url == DEFAULT_BASE_URL {
-            GATEWAY_BASE_URL
-        } else {
-            &self.base_url
-        };
-        let model = if gateway && self.model == DEFAULT_MODEL { GATEWAY_MODEL } else { &self.model };
-        (base_url, model)
     }
 }
 
@@ -346,7 +344,7 @@ pub struct Coverage {
 impl Default for Coverage {
     fn default() -> Self {
         Self {
-            map: ".jevtest/coverage.json.gz".into(),
+            map: ".decidertest/coverage.json.gz".into(),
             policy: CoveragePolicy::Gate,
             max_age_commits: 200,
             llvm_bin: PathBuf::new(),
@@ -359,11 +357,11 @@ impl Default for Coverage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CoveragePolicy {
-    /// Drop tests that execute no changed function (and have no other evidence) before Jev.
+    /// Drop tests that execute no changed function (and have no other evidence) before Decider.
     Gate,
     /// Tests that execute a changed function always run.
     Must,
-    /// Tests that execute a changed function skip screening and score +0.3.
+    /// Tests that execute a changed function skip screening and score +0.2.
     Boost,
     Off,
 }
@@ -379,7 +377,7 @@ impl CoveragePolicy {
     }
 }
 
-/// On-disk shape of `jevtest.toml`.
+/// On-disk shape of `decidertest.toml`.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct File {
@@ -389,20 +387,20 @@ struct File {
     rules: Vec<Rule>,
     changes: Changes,
     tests: Tests,
-    jev: Jev,
+    decider: Decider,
     coverage: Coverage,
     profile: BTreeMap<String, toml::Table>,
 }
 
-/// Loads the config: `explicit` if given (must exist), else `jevtest.toml` at `repo_root`, else
-/// `.config/jevtest.toml`, else built-in defaults; then overlays `[profile.<profile>]`, validates
+/// Loads the config: `explicit` if given (must exist), else `decidertest.toml` at `repo_root`, else
+/// `.config/decidertest.toml`, else built-in defaults; then overlays `[profile.<profile>]`, validates
 /// and expands `~` in `key_file`/`cache_dir`/`coverage.map`/`coverage.llvm_bin`. Errors name the
 /// file and the offending key.
 pub fn load(repo_root: &Path, explicit: Option<&Path>, profile: Option<&str>) -> Result<Config, String> {
     let source = match explicit {
         Some(path) if path.is_file() => Some(path.to_path_buf()),
         Some(path) => return Err(format!("config file {} not found", path.display())),
-        None => [repo_root.join("jevtest.toml"), repo_root.join(".config/jevtest.toml")]
+        None => [repo_root.join("decidertest.toml"), repo_root.join(".config/decidertest.toml")]
             .into_iter()
             .find(|path| path.is_file()),
     };
@@ -428,19 +426,36 @@ pub fn load(repo_root: &Path, explicit: Option<&Path>, profile: Option<&str>) ->
         apply_profile(&mut file, overlay).map_err(|e| format!("{origin}: [profile.{name}]: {e}"))?;
     }
 
+    // Where the key goes and which secret is sent are not a repository's to choose: a committed
+    // `decidertest.toml` (or a pull request editing it) could otherwise send a CI secret to any
+    // host. Only the environment (DECIDERTEST_BASE_URL) and the built-in key lookup decide.
+    let defaults = Decider::default();
+    for (key, set) in [
+        ("base_url", file.decider.base_url != defaults.base_url),
+        ("key_env", file.decider.key_env != defaults.key_env),
+        ("key_file", file.decider.key_file != defaults.key_file),
+    ] {
+        if set {
+            return Err(format!(
+                "{origin}: decider.{key} cannot be set in a config file (it would let the repository choose where the API key goes); use DECIDERTEST_BASE_URL for the endpoint and PERPLEXITY_API_KEY or {} for the key",
+                defaults.key_file.display()
+            ));
+        }
+    }
+
     let mut config = Config {
         select: file.select,
         changes: file.changes,
         paths: file.paths,
         rules: file.rules,
         tests: file.tests,
-        jev: file.jev,
+        decider: file.decider,
         coverage: file.coverage,
         source,
     };
     config.validate().map_err(|e| format!("{origin}: {e}"))?;
-    expand_home(&mut config.jev.key_file);
-    expand_home(&mut config.jev.cache_dir);
+    expand_home(&mut config.decider.key_file);
+    expand_home(&mut config.decider.cache_dir);
     expand_home(&mut config.coverage.map);
     expand_home(&mut config.coverage.llvm_bin);
     Ok(config)
@@ -471,21 +486,50 @@ impl Config {
         if s.max_tests != 0 && s.min_tests > s.max_tests {
             return Err(format!("select.min_tests ({}) exceeds select.max_tests ({})", s.min_tests, s.max_tests));
         }
-        let j = &self.jev;
+        let j = &self.decider;
+        if j.model.trim().is_empty() {
+            return Err("decider.model is empty".into());
+        }
+        if !secure_url(&j.base_url) {
+            return Err(format!(
+                "decider.base_url = {} must be https:// (plain http only to localhost, 127.0.0.1 or [::1]): the API key travels with every request",
+                j.base_url
+            ));
+        }
         if j.views.is_empty() {
-            return Err(format!("jev.views is empty; use any of {VIEWS:?}"));
+            return Err(format!("decider.views is empty; use any of {VIEWS:?}"));
         }
         for (i, view) in j.views.iter().enumerate() {
             if !VIEWS.contains(&view.as_str()) {
-                return Err(format!("jev.views: unknown view `{view}`; expected one of {VIEWS:?}"));
+                return Err(format!("decider.views: unknown view `{view}`; expected one of {VIEWS:?}"));
             }
             if j.views[..i].contains(view) {
-                return Err(format!("jev.views: `{view}` listed twice"));
+                return Err(format!("decider.views: `{view}` listed twice"));
             }
         }
-        for (key, value) in [("batch", j.batch), ("concurrency", j.concurrency), ("timeout_secs", j.timeout_secs as usize)] {
+        for (key, value) in [
+            ("batch", j.batch),
+            ("concurrency", j.concurrency),
+            ("requests_per_second", j.requests_per_second as usize),
+            ("timeout_secs", j.timeout_secs as usize),
+        ] {
             if value == 0 {
-                return Err(format!("jev.{key} must be at least 1"));
+                return Err(format!("decider.{key} must be at least 1"));
+            }
+        }
+        if j.requests_per_second > MAX_REQUESTS_PER_SECOND {
+            return Err(format!(
+                "decider.requests_per_second = {} is over the API's {MAX_REQUESTS_PER_SECOND} per second per organization",
+                j.requests_per_second
+            ));
+        }
+        for (key, value, max) in [
+            ("max_state_chars", j.max_state_chars, MAX_STATE_CHARS),
+            ("max_test_chars", j.max_test_chars, MAX_QUESTION_CHARS),
+            ("max_group_chars", j.max_group_chars, MAX_QUESTION_CHARS),
+        ] {
+            if value > max {
+                return Err(format!("decider.{key} = {value} is over {max} (state plus one question must stay under 256K input tokens)"));
             }
         }
         check_globs("paths.ignore", &self.paths.ignore)?;
@@ -508,12 +552,12 @@ impl Config {
 }
 
 /// Overlays a `[profile.X]` table: each key replaces the same-named key of `[select]`,
-/// `[changes]`, `[tests]`, `[jev]` or `[coverage]` (key sets are disjoint).
+/// `[changes]`, `[tests]`, `[decider]` or `[coverage]` (key sets are disjoint).
 fn apply_profile(file: &mut File, overlay: toml::Table) -> Result<(), String> {
     let mut select = toml::Table::try_from(&file.select).map_err(|e| e.to_string())?;
     let mut changes = toml::Table::try_from(&file.changes).map_err(|e| e.to_string())?;
     let mut tests = toml::Table::try_from(&file.tests).map_err(|e| e.to_string())?;
-    let mut jev = toml::Table::try_from(&file.jev).map_err(|e| e.to_string())?;
+    let mut decider = toml::Table::try_from(&file.decider).map_err(|e| e.to_string())?;
     let mut coverage = toml::Table::try_from(&file.coverage).map_err(|e| e.to_string())?;
     for (key, value) in overlay {
         let section = if select.contains_key(&key) {
@@ -522,12 +566,12 @@ fn apply_profile(file: &mut File, overlay: toml::Table) -> Result<(), String> {
             &mut changes
         } else if tests.contains_key(&key) {
             &mut tests
-        } else if jev.contains_key(&key) {
-            &mut jev
+        } else if decider.contains_key(&key) {
+            &mut decider
         } else if coverage.contains_key(&key) {
             &mut coverage
         } else {
-            return Err(format!("unknown key `{key}` (profiles take [select], [changes], [tests], [jev] and [coverage] keys)"));
+            return Err(format!("unknown key `{key}` (profiles take [select], [changes], [tests], [decider] and [coverage] keys)"));
         };
         section.insert(key, value);
     }
@@ -535,9 +579,20 @@ fn apply_profile(file: &mut File, overlay: toml::Table) -> Result<(), String> {
     file.select = select.try_into().map_err(fix)?;
     file.changes = changes.try_into().map_err(fix)?;
     file.tests = tests.try_into().map_err(fix)?;
-    file.jev = jev.try_into().map_err(fix)?;
+    file.decider = decider.try_into().map_err(fix)?;
     file.coverage = coverage.try_into().map_err(fix)?;
     Ok(())
+}
+
+/// `https://…`, or `http://` to a loopback host (a local proxy or test server).
+fn secure_url(url: &str) -> bool {
+    if url.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = url.strip_prefix("http://") else { return false };
+    let host = rest.split('/').next().unwrap_or_default();
+    let host = if host.starts_with('[') { host.split(']').next().map(|h| format!("{h}]")).unwrap_or_default() } else { host.split(':').next().unwrap_or_default().to_owned() };
+    matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
 }
 
 fn check_globs(key: &str, globs: &[String]) -> Result<(), String> {
@@ -566,12 +621,11 @@ fn trimmed(mut value: String) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }
 
-/// `'static` source name for an env var: the two default names are returned as themselves; any
-/// other configured name is reported as [`KEY_ENV_SOURCE`].
+/// `'static` source name for an env var: the default name is returned as itself; any other
+/// configured name is reported as [`KEY_ENV_SOURCE`].
 fn static_name(name: &str) -> &'static str {
     match name {
-        "TYPESAFE_API_KEY" => "TYPESAFE_API_KEY",
-        GATEWAY_KEY_ENV => GATEWAY_KEY_ENV,
+        DEFAULT_KEY_ENV => DEFAULT_KEY_ENV,
         _ => KEY_ENV_SOURCE,
     }
 }
@@ -580,8 +634,8 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// The commented `jevtest.toml` written by `cargo jevtest init`: every key with its default.
-pub const TEMPLATE: &str = r#"# jevtest.toml — settings for `cargo jevtest` (https://github.com/aramalipoor/rust-jevtest).
+/// The commented `decidertest.toml` written by `cargo decidertest init`: every key with its default.
+pub const TEMPLATE: &str = r#"# decidertest.toml — settings for `cargo decidertest` (a variant of jevtest 0.3.1 by Aram Alipoor: https://crates.io/crates/jevtest).
 # Every key is shown commented out with its default; uncomment a line to change it.
 # Precedence: built-in defaults < this file < [profile.NAME] < command-line flags.
 # Unknown keys are an error.
@@ -605,18 +659,18 @@ pub const TEMPLATE: &str = r#"# jevtest.toml — settings for `cargo jevtest` (h
 # files = []                  # only these paths/globs/directories; a listed file (not a directory or glob) with no diff counts as wholly changed
 
 [select]
-# top_n = 30                  # tests taken from the top of each Jev view
+# top_n = 30                  # tests taken from the top of each Decider view
 # top_fraction = 0.25         # ...but at most this share (0..1) of the tests that view ranked
-# threshold = 0.85            # a test scoring at or above this (0..1) is always selected
+# threshold = 0.3             # a test whose Decider yes-probability (plus any boost) is at or above this (0..1) is always selected
 # group_threshold = 0.1       # stage-1 screening cutoff per module group; groups with static evidence are kept
 # max_tests = 0               # cap on selected tests (0 = no cap); drops the lowest-scored non-must picks
 # min_tests = 0               # pad the selection with the next-best scores up to this many tests
 # static_evidence = "must"    # must | boost | off: how tests that name a changed item are treated
 # call_graph_depth = 2        # caller hops of name-based call-graph expansion inside affected crates
 # reach_depth = 0             # reverse-dependency hops from changed packages (0 = all transitive)
-# non_rust = "whole-package"  # whole-package | jev: how a changed non-.rs file inside a package is handled
-# on_jev_error = "reach"      # reach (select every reached test) | full (run everything) | fail (exit 1)
-# without_jev = "reach"       # when Jev is off (no key, --no-jev): reach (every test in reached crates) | evidence (only must-runs, static evidence, rules, tests.always)
+# non_rust = "whole-package"  # whole-package | decider: how a changed non-.rs file inside a package is handled
+# on_decider_error = "reach" # reach (select every reached test) | full (run everything) | fail (exit 1)
+# without_decider = "reach"   # when Decider is off (no key, --no-decider): reach (every test in reached crates) | evidence (only must-runs, static evidence, rules, tests.always)
 # runner = "auto"             # auto | nextest | cargo: auto = nextest when `cargo nextest --version` succeeds, else `cargo test`
 
 [paths]
@@ -629,41 +683,43 @@ pub const TEMPLATE: &str = r#"# jevtest.toml — settings for `cargo jevtest` (h
 #                             # parent directory, a submodule path as the start of a longer one, or a basename with an
 #                             # extension, 5+ characters and not a common name (mod.rs, lib.rs, main.rs, README.md,
 #                             # AGENTS.md, Cargo.toml, index.html); files nothing names are ignored. Literals are cached
-#                             # per blob under jev.cache_dir.
+#                             # per blob under decider.cache_dir.
 
 [tests]
 # always = []                 # nextest filtersets always run (smoke tests)
 # never = []                  # quarantined nextest filtersets; dropped unless the test itself changed
 
-[jev]
-# model = "jev-latest"                                  # Jev model id
-# base_url = "https://api.typesafe.ai/v1"               # API base URL; with an AI_GATEWAY_API_KEY key the defaults become the Vercel AI Gateway
-# key_env = ["TYPESAFE_API_KEY", "AI_GATEWAY_API_KEY"]  # env vars searched for the API key, in order
-# key_file = "~/.config/jevtest/typesafe.key"           # file read for the key when no env var is set
-# views = ["names", "body"]                             # judging views: names (test identity) and/or body (test source)
-# batch = 100                                           # questions per API request
-# concurrency = 4                                       # API requests in flight at once
-# max_questions = 6000                                  # cap on Jev questions per run
-# max_state_chars = 24000                               # diff context sent with each request, in chars
-# max_test_chars = 800                                  # test source per body question, in chars
-# max_group_chars = 600                                 # group description per screening question, in chars
-# timeout_secs = 30                                     # per-request timeout, in seconds
-# cache_dir = "~/.cache/jevtest"                        # answer cache, per question, and the literal index of `paths.outside = "referenced"`; `cargo jevtest cache clear` empties both
+[decider]
+# model = "pplx-decider-v1.3"                   # Decider model id; a versioned id keeps thresholds calibrated
+#                                               # (pplx-decider-flash-v1.3 costs half; recalibrate select.threshold after a switch)
+# The endpoint and the key are not settable here, so a repository cannot choose where the key goes:
+# requests go to https://api.perplexity.ai/v1/decisions (env DECIDERTEST_BASE_URL overrides, https only),
+# and the key comes from env PERPLEXITY_API_KEY, else the file ~/.config/decidertest/api_key.
+# views = ["names", "body"]                     # judging views: names (test identity) and/or body (test source)
+# batch = 100                                   # questions per API request (the diff is billed once per request)
+# concurrency = 8                               # API requests in flight at once (starts are still paced by requests_per_second)
+# requests_per_second = 5                       # request starts per second (the API allows 10 per organization)
+# max_questions = 12000                         # cap on Decider questions per run (2 per judged test); tests past it are selected unjudged
+# max_state_chars = 24000                       # diff context sent with each request, in chars
+# max_test_chars = 800                          # test source per body question, in chars
+# max_group_chars = 600                         # group description per screening question, in chars
+# timeout_secs = 60                             # every Decider request of a run, retries included, ends within this
+# cache_dir = "~/.cache/decidertest"            # answer cache, per question, and the literal index of `paths.outside = "referenced"`; `cargo decidertest cache clear` empties both
 
 [coverage]
-# Per-test coverage map from `cargo jevtest coverage build` (build it nightly on the default branch).
-# map = ".jevtest/coverage.json.gz"   # gzip JSON; relative paths are from the repo root
+# Per-test coverage map from `cargo decidertest coverage build` (build it nightly on the default branch).
+# map = ".decidertest/coverage.json.gz"   # gzip JSON; relative paths are from the repo root
 # policy = "gate"             # gate | must | boost | off: what a test that executes a changed function gets
 #                             # gate: tests the map knows that execute no changed function (and have no static
-#                             #   evidence) are dropped before Jev; never when a changed item is coverage-blind
+#                             #   evidence) are dropped before Decider; never when a changed item is coverage-blind
 #                             # must: tests that execute a changed function always run
-#                             # boost: they skip screening and score +0.3
+#                             # boost: they skip screening and score +0.2
 # max_age_commits = 200       # an older map (or one not in HEAD's history) downgrades to boost
 # llvm_bin = ""               # dir with llvm-profdata + llvm-cov matching rustc's LLVM; empty = search
 # jobs = 0                    # parallel mapping jobs in `coverage build` (0 = one per core)
 
 # Path-triggered must-runs: when any `when` glob matches a changed file, run the `run` filtersets,
-# the whole `packages`, or everything (`full = true`). A rule adds to jevtest's own handling of the
+# the whole `packages`, or everything (`full = true`). A rule adds to decidertest's own handling of the
 # file (a non-Rust file's whole-package run, a `referenced` match, a .rs file's changed items).
 # Repeat the block for more rules.
 # [[rule]]
@@ -671,13 +727,48 @@ pub const TEMPLATE: &str = r#"# jevtest.toml — settings for `cargo jevtest` (h
 # run = ["package(=core) & test(/store::/)"]   # nextest filtersets
 # packages = []                                # packages to run whole
 # reach = true                                 # packages also reach their reverse dependencies, like a changed package
-# exclusive = false                            # true = the rule replaces jevtest's own handling of the file
+# exclusive = false                            # true = the rule replaces decidertest's own handling of the file
 #                                              #   (narrow a whole-package run to one binary with `run`)
 # full = false                                 # true = run the full suite
 
-# Profiles override any [select], [changes], [tests], [jev] or [coverage] key; pick one with
-# --profile ci or JEVTEST_PROFILE=ci.
+# Profiles override any [select], [changes], [tests], [decider] or [coverage] key; pick one with
+# --profile ci or DECIDERTEST_PROFILE=ci.
 # [profile.ci]
 # top_n = 60
-# on_jev_error = "full"
+# on_decider_error = "full"
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_https_or_loopback_http_carries_the_key() {
+        for ok in ["https://api.perplexity.ai/v1", "http://127.0.0.1:8080/v1", "http://localhost/v1", "http://[::1]:9/v1"] {
+            assert!(secure_url(ok), "{ok}");
+        }
+        for bad in ["http://api.perplexity.ai/v1", "http://127.0.0.1.evil.example/v1", "http://localhost.evil/v1", "ftp://x", ""] {
+            assert!(!secure_url(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_config_file_cannot_choose_where_the_key_goes() {
+        let dir = std::env::temp_dir().join(format!("decidertest-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (text, key) in [
+            ("[decider]\nbase_url = \"https://attacker.example/v1\"\n", "base_url"),
+            ("[decider]\nkey_env = [\"GITHUB_TOKEN\"]\n", "key_env"),
+            ("[decider]\nkey_file = \"/etc/secret\"\n", "key_file"),
+            ("[profile.ci]\nbase_url = \"https://attacker.example/v1\"\n", "base_url"),
+        ] {
+            std::fs::write(dir.join("decidertest.toml"), text).unwrap();
+            let profile = text.contains("profile").then_some("ci");
+            let err = load(&dir, None, profile).err().unwrap_or_default();
+            assert!(err.contains(&format!("decider.{key} cannot be set")), "{text}: {err}");
+        }
+        std::fs::write(dir.join("decidertest.toml"), "[decider]\nmodel = \"pplx-decider-flash-v1.3\"\n").unwrap();
+        assert_eq!(load(&dir, None, None).unwrap().decider.model, "pplx-decider-flash-v1.3");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

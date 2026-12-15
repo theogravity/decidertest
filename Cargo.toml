@@ -1,24 +1,24 @@
 [package]
-name = "jevtest"
-version = "0.3.1"
+name = "decidertest"
+version = "0.1.0"
 edition = "2024"
-description = "Run only the Rust tests your change can break: crate reach, syn test discovery, a per-test coverage map and TypeSafe Jev judgments, as a cargo nextest filter."
+description = "Run only the Rust tests your change can break: crate reach, syn test discovery, a per-test coverage map and Perplexity Decider judgments, as a cargo nextest filter. A variant of jevtest 0.3.1."
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/aramalipoor/rust-jevtest"
-homepage = "https://github.com/aramalipoor/rust-jevtest"
+repository = "https://github.com/theogravity/decidertest"
+homepage = "https://github.com/theogravity/decidertest"
 readme = "README.md"
 keywords = ["test-selection", "nextest", "testing", "ai", "cargo-subcommand"]
 categories = ["development-tools::testing", "development-tools::cargo-plugins"]
 exclude = ["/target"]
-default-run = "cargo-jevtest"
+default-run = "cargo-decidertest"
 
 [[bin]]
-name = "cargo-jevtest"
+name = "cargo-decidertest"
 path = "src/main.rs"
 
 [[bin]]
-name = "jevtest"
-path = "src/bin/jevtest.rs"
+name = "decidertest"
+path = "src/bin/decidertest.rs"
 
 [dependencies]
 clap = { version = "4.6.7", features = ["derive"] }

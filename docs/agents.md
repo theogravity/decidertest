@@ -1,23 +1,23 @@
-# jevtest: full agent guide
+# decidertest: full agent guide
 
 Exact reference for coding agents. Short version: [README](../README.md). Run every command from the
-repository root.
+repository root (or from the Cargo workspace directory when it sits below the root, such as `rust/`).
 
 ## Install
 
 ```sh
-cargo install jevtest --locked          # provides `cargo jevtest` and `jevtest`
+cargo install --path . --locked         # from a checkout; provides `cargo decidertest` and `decidertest` (not on crates.io)
 cargo install cargo-nextest --locked    # optional: used automatically when installed
 ```
 
-- `cargo jevtest …` and `jevtest …` are the same program. Run them from the repo root.
+- `cargo decidertest …` and `decidertest …` are the same program. Run them from the repo root.
 - Runner: default `runner = "auto"` uses cargo-nextest when installed, else `cargo test` with one stderr notice.
   Force one with `--runner nextest|cargo` or `select.runner`.
 
 ## Verify
 
 ```sh
-cargo jevtest doctor
+cargo decidertest doctor
 ```
 
 `doctor` checks, in order:
@@ -27,60 +27,60 @@ cargo jevtest doctor
 | git | Run from inside the repo. `doctor` also shows the change scope `auto` would pick. If no default branch resolves (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`), set `changes.default_branch` or pass `--branch BASE` / `--base REV`. |
 | cargo metadata: workspace loads | Fix the workspace (`cargo metadata` must succeed). |
 | runner present | With the default `runner = "auto"`, a missing cargo-nextest only means `cargo test` is used (one notice). For nextest: `cargo install cargo-nextest --locked`. |
-| key found (names the source, never the key) | Optional. See [Key setup](#key-setup). Without it, Jev is skipped and `select.without_jev` decides the selection. |
-| one tiny Jev call | Network or key problem. Selection still works with `--offline` (cached answers) or `--no-jev`. |
+| key found (names the source, never the key) | Optional. See [Key setup](#key-setup). Without it, Decider is skipped and `select.without_decider` decides the selection. |
+| one tiny Decider call (`noul` question, about 230 input tokens) | Network or key problem. Selection still works with `--offline` (cached answers) or `--no-decider`. |
 
 ## Integrate
 
 ```sh
-cargo jevtest init            # writes jevtest.toml (commented defaults), prints the AGENTS.md block
-cargo jevtest init --force    # overwrite an existing jevtest.toml
+cargo decidertest init            # writes decidertest.toml (commented defaults), prints the AGENTS.md block
+cargo decidertest init --force    # overwrite an existing decidertest.toml
 ```
 
 Paste the printed block into `AGENTS.md` (and `CLAUDE.md` if the repo uses one). It is:
 
 ```markdown
-<!-- jevtest -->
-## Tests: use jevtest
+<!-- decidertest -->
+## Tests: use decidertest
 
-- Before you finish a change, run `cargo jevtest run` from the repo root. It runs only the tests your diff can break (cargo-nextest, else cargo test) and exits with the runner's code.
-- Red: fix the code (or the spec, and say which) and rerun `cargo jevtest run` until it is green. Never loosen or skip a failing test.
-- Why was a test picked or skipped? `cargo jevtest explain <PATTERN>`.
-- Machine-readable selection: `cargo jevtest --format json`.
+- Before you finish a change, run `cargo decidertest run` from the repo root. It runs only the tests your diff can break (cargo-nextest, else cargo test) and exits with the runner's code.
+- Red: fix the code (or the spec, and say which) and rerun `cargo decidertest run` until it is green. Never loosen or skip a failing test.
+- Why was a test picked or skipped? `cargo decidertest explain <PATTERN>`.
+- Machine-readable selection: `cargo decidertest --format json`.
 - Toolchain and `.config/nextest.toml` changes, and `Cargo.toml`/`Cargo.lock` changes beyond version stamps and dependency bumps, escalate to the full suite on their own; let it run.
 - The full suite still runs for releases and in CI.
-<!-- /jevtest -->
+<!-- /decidertest -->
 ```
 
-`jevtest.toml` is optional. Lookup order: `--config PATH`, then `jevtest.toml` at the repo root,
-then `.config/jevtest.toml`, then built-in defaults. Edit it only to add `[[rule]]`s, `[tests]` lists
+`decidertest.toml` is optional. Lookup order: `--config PATH`, then `decidertest.toml` at the repo root,
+then `.config/decidertest.toml`, then built-in defaults. Edit it only to add `[[rule]]`s, `[tests]` lists
 or a CI profile. See [Configuration reference](#configuration-reference).
 
 ## Daily loop
 
 ```sh
-cargo jevtest run                         # select, then run the tests; exit code = runner's
-cargo jevtest run -- --no-fail-fast       # args after -- go to the runner
-cargo jevtest                             # select only: command on stdout, summary on stderr
-cargo jevtest --format json               # full report on stdout
-cargo jevtest explain store::             # each layer's verdict for candidates matching the pattern
+cargo decidertest run                         # select, then run the tests; exit code = runner's
+cargo decidertest run -- --no-fail-fast       # args after -- go to the runner
+cargo decidertest                             # select only: command on stdout, summary on stderr
+cargo decidertest --format json               # full report on stdout
+cargo decidertest explain store::             # each layer's verdict for candidates matching the pattern
 ```
 
 Decision rules:
 
-- Before finishing a change: `cargo jevtest run`. If it is green, you are done with tests.
-- If it fails: fix and rerun `cargo jevtest run`. Cached Jev answers make the rerun cost nothing.
-- If you expect a test to run and it did not: `cargo jevtest explain <name-or-path-fragment>`. If the miss is real, add a `[[rule]]` or a `[tests] always` filterset instead of rerunning everything.
+- Before finishing a change: `cargo decidertest run`. If it is green, you are done with tests.
+- If it fails: fix and rerun `cargo decidertest run`. Cached Decider answers make the rerun cost nothing.
+- If you expect a test to run and it did not: `cargo decidertest explain <name-or-path-fragment>`. If the miss is real, add a `[[rule]]` or a `[tests] always` filterset instead of rerunning everything.
 - If the summary says it escalated to a full run, let it run. The reason is in the summary and in the report's escalations.
 - If it selected nothing ("nothing worth running", exit 0): the diff touched only ignored paths. Done.
-- If the stderr `jevtest: changes = …` line shows the wrong scope: pass a scope flag (next section).
-- Need more recall for a risky change: `--top-n 60 --top-fraction 0.5`, `--threshold 0.5`, or `--no-jev` (with the default `--without-jev reach`: every reached test).
-- No key and the reach-level run is too big: `--without-jev evidence` (must-runs, static evidence, rules, `tests.always` only).
+- If the stderr `decidertest: changes = …` line shows the wrong scope: pass a scope flag (next section).
+- Need more recall for a risky change: `--top-n 60 --top-fraction 0.5`, `--threshold 0.5`, or `--no-decider` (with the default `--without-decider reach`: every reached test).
+- No key and the reach-level run is too big: `--without-decider evidence` (must-runs, static evidence, rules, `tests.always` only).
 - Need it faster: `--max-tests N` (drops the lowest-scored picks that are not must-runs).
 
 ## Choosing what changed
 
-By default (`auto`) jevtest tests your uncommitted work. If the tree is clean, it tests the branch's commits, or the last commit when you are on the default branch.
+By default (`auto`) decidertest tests your uncommitted work. If the tree is clean, it tests the branch's commits, or the last commit when you are on the default branch.
 Pass one scope flag to choose exactly. Scope flags are mutually exclusive; `--files` narrows any of them.
 
 | Flag | Changes considered |
@@ -94,18 +94,18 @@ Pass one scope flag to choose exactly. Scope flags are mutually exclusive; `--fi
 | `--commit REV` | exactly this commit: `REV^..REV` |
 | `--since WHEN` | commits since WHEN (`today`, `midnight`, `6 hours ago`, `2026-10-01`; git date syntax) on first-parent history: base = parent of the oldest such commit, head = `HEAD` |
 | `--range A..B` / `--base A [--head B]` | explicit range; `A..` or no `--head` = against the working tree |
-| `--files PATH_OR_GLOB...` (repeatable) | restrict the scope's diff to these paths, directories or globs. A listed file (not a directory, not a glob; binary files too) with no diff in scope counts as wholly changed, so `--files src/x.rs` alone means "the impact of this file"; directories and globs only narrow. The `jevtest: changes` line then counts the kept files (`1 file of 24 (--files)`) |
+| `--files PATH_OR_GLOB...` (repeatable) | restrict the scope's diff to these paths, directories or globs. A listed file (not a directory, not a glob; binary files too) with no diff in scope counts as wholly changed, so `--files src/x.rs` alone means "the impact of this file"; directories and globs only narrow. The `decidertest: changes` line then counts the kept files (`1 file of 24 (--files)`) |
 
 `--changes auto|uncommitted|staged|unstaged|branch|last|since|range` is the long form of the same choice (matches `changes.mode`).
 
 ```sh
-cargo jevtest run --uncommitted              # only what you are editing now
-cargo jevtest run --branch                   # everything on this branch vs the default branch
-cargo jevtest run --branch origin/release    # ... vs another base
-cargo jevtest run --last 3                   # the last 3 commits
-cargo jevtest run --since today              # today's commits
-cargo jevtest run --commit abc123            # exactly one commit
-cargo jevtest run --files crates/store/src/blob.rs   # the impact of one file
+cargo decidertest run --uncommitted              # only what you are editing now
+cargo decidertest run --branch                   # everything on this branch vs the default branch
+cargo decidertest run --branch origin/release    # ... vs another base
+cargo decidertest run --last 3                   # the last 3 commits
+cargo decidertest run --since today              # today's commits
+cargo decidertest run --commit abc123            # exactly one commit
+cargo decidertest run --files crates/store/src/blob.rs   # the impact of one file
 ```
 
 `auto` policy:
@@ -117,13 +117,13 @@ cargo jevtest run --files crates/store/src/blob.rs   # the impact of one file
 
 Default branch: `changes.default_branch = "auto"` → `origin/HEAD`, else `origin/main`, `origin/master`, local `main`, `master`.
 
-jevtest always prints one stderr line saying what it chose and why, e.g.:
+decidertest always prints one stderr line saying what it chose and why, e.g.:
 
 ```text
-jevtest: changes = feat vs origin/main (auto: clean tree, not on origin/main) · 2 files, 6 lines
+decidertest: changes = feat vs origin/main (auto: clean tree, not on origin/main) · 2 files, 6 lines
 ```
 
-The report JSON carries the same as `changes: {requested, used, what, reason, base, head, files, lines, narrowed_from}`. `cargo jevtest doctor` shows the scope `auto` would pick.
+The report JSON carries the same as `changes: {requested, used, what, reason, base, head, files, lines, narrowed_from}`. `cargo decidertest doctor` shows the scope `auto` would pick.
 
 Decision rules:
 
@@ -135,26 +135,34 @@ Decision rules:
 
 ## Key setup
 
-Jev needs a TypeSafe API key. The key is looked up in this order:
+Decider needs a Perplexity API key. The key is looked up in this order:
 
-1. `TYPESAFE_API_KEY`
-2. `AI_GATEWAY_API_KEY` (Vercel AI Gateway; jevtest then uses `https://ai-gateway.vercel.sh/typesafe/v1` and model `typesafe-ai/jev` unless you set `jev.base_url` or `jev.model`)
-3. the key file `~/.config/jevtest/typesafe.key`
+1. the env var `PERPLEXITY_API_KEY`
+2. the key file `~/.config/decidertest/api_key`
+
+A config file cannot change either, nor `decider.base_url`: loading a `decidertest.toml` (or a
+profile) that sets `base_url`, `key_env` or `key_file` is an error, so a committed file or a pull
+request cannot send a CI secret to another host. The endpoint can be changed only with the
+environment variable `DECIDERTEST_BASE_URL`, and only to an `https://` URL (plain `http://` is
+accepted for `localhost`, `127.0.0.1` and `[::1]`, for local proxies and tests).
 
 ```sh
-mkdir -p ~/.config/jevtest
-printf '%s' "$TYPESAFE_API_KEY" > ~/.config/jevtest/typesafe.key
-chmod 600 ~/.config/jevtest/typesafe.key
+mkdir -p ~/.config/decidertest
+printf '%s' "$PERPLEXITY_API_KEY" > ~/.config/decidertest/api_key
+chmod 600 ~/.config/decidertest/api_key
 ```
 
-- Never print, log or commit the key. `doctor` names where it found the key, never the value.
-- No key, or `--no-jev`: jevtest skips layers 6–7 (with one stderr line saying how to enable Jev when
-  the key is missing). It is never an error. `select.without_jev` / `--without-jev` decides what runs:
-  - `reach` (default): every test in reached crates. Correct, just larger (a one-crate change in a 1,717-test
-    workspace: 91 tests instead of 45).
+- The key is sent only as `Authorization: Bearer <key>` to `{base_url}/decisions`. Never print,
+  log or commit it. `doctor` names where it found the key, never the value; errors name the URL and the
+  HTTP status, never the key.
+- No key, or `--no-decider`: decidertest skips layers 6–7 (with one stderr line saying how to enable
+  Decider when the key is missing). It is never an error. `select.without_decider` / `--without-decider`
+  decides what runs:
+  - `reach` (default): every test in reached crates. Correct, just larger.
   - `evidence`: must-runs (`Changed`, and `Direct`/`Helper` under `static_evidence = "must"`) + tests with
     any static evidence + `[[rule]]` matches + `tests.always`. Smaller, lower recall.
-- `--offline`: cached Jev answers are used; tests whose questions are not cached are unjudged and selected.
+- `--offline`: cached Decider answers are used; a test with any question not cached (one of its two
+  views, say) is unjudged and selected.
 
 ## How selection works
 
@@ -167,13 +175,49 @@ Each layer records its verdict per candidate; `explain` and the JSON report show
 | 3 | Reach | Changed packages and packages a `[[rule]]` names (unless `reach = false`) + reverse deps (normal, dev, build). The summary groups them by hops: `reached 6: 0 hops [core]; 1 hop [api, cli]; 2 hops [app]` | `cargo metadata` | `select.reach_depth` |
 | 4 | Discovery | Tests in reached packages, via `syn`, with spans and source | parse | none |
 | 5 | Static evidence | `Changed` (test's own span changed) → must. `Direct` (test names a changed item) and `Helper` (a same-module non-test fn it calls does) → must or boost. `Transitive` (reaches a changed item through the name-based call graph) → boost. Boost = skips screening, +0.2 score (cap 1.0) | parse, no model | `select.static_evidence`, `select.call_graph_depth` |
-| 5b | Coverage | With a [coverage map](#coverage-map): `gate` drops tests that execute no changed function and have no other evidence, unless a change is coverage-blind; `must` runs covered tests; `boost` makes them skip screening with +0.3 | free (map built nightly) | `[coverage]` |
-| 6 | Screening (Jev stage 1) | One Noul per (package, file, module) group of non-must candidates; groups below `group_threshold` dropped unless a member has evidence | Jev, small | `select.group_threshold`, `jev.max_group_chars` |
-| 7 | Judging (Jev stage 2) | One Noul per surviving test per view: `names` (package, module, name; ~50 tokens) and `body` (test source). Score = max over views + boost; ranks per view | Jev, most tokens | `jev.views`, `jev.max_test_chars`, `jev.batch`, `jev.concurrency`, `jev.max_questions`, `jev.max_state_chars` |
-| 8 | Policy | selected = must ∪ rules ∪ `tests.always` ∪ top picks per view (`min(top_n, ⌈top_fraction × tests that view ranked⌉)`) ∪ {score ≥ `threshold`} ∪ unjudged; minus `tests.never` unless the test changed; then `max_tests` / `min_tests` by score. Without Jev (no key, `--no-jev`): `without_jev = "reach"` selects every reached test; `"evidence"` selects must ∪ static evidence ∪ rules ∪ `tests.always` | free | `select.top_n`, `select.top_fraction`, `select.threshold`, `select.max_tests`, `select.min_tests`, `select.without_jev`, `tests.always`, `tests.never` |
+| 5b | Coverage | With a [coverage map](#coverage-map): `gate` drops tests that execute no changed function and have no other evidence, unless a change is coverage-blind; `must` runs covered tests; `boost` makes them skip screening with +0.2 | free (map built nightly) | `[coverage]` |
+| 6 | Screening (Decider stage 1) | One `noul` question per (package, file, module) group of non-must candidates; groups whose yes-probability is below `group_threshold` are dropped unless a member has evidence | Decider, small | `select.group_threshold`, `decider.max_group_chars` |
+| 7 | Judging (Decider stage 2) | One `noul` question per surviving test per view: `names` (package, module, name) and `body` (test source). Score = max yes-probability over views + boost; ranks per view | Decider, most tokens | `decider.views`, `decider.max_test_chars`, `decider.batch`, `decider.concurrency`, `decider.max_questions`, `decider.max_state_chars` |
+| 8 | Policy | selected = must ∪ rules ∪ `tests.always` ∪ top picks per view (`min(top_n, ⌈top_fraction × tests that view ranked⌉)`) ∪ {score ≥ `threshold`} ∪ unjudged; minus `tests.never` unless the test changed; then `max_tests` / `min_tests` by score. Without Decider (no key, `--no-decider`): `without_decider = "reach"` selects every reached test; `"evidence"` selects must ∪ static evidence ∪ rules ∪ `tests.always` | free | `select.top_n`, `select.top_fraction`, `select.threshold`, `select.max_tests`, `select.min_tests`, `select.without_decider`, `tests.always`, `tests.never` |
 | 9 | Output | nextest: `cargo nextest run -p P... -E '<expr>'`. cargo: one `cargo test -p P -- name...` per package. `auto`: nextest if installed, else cargo (one stderr notice) | free | `select.runner`; `--format`, `--json` |
 
-If Jev fails (401/402/403/5xx, timeout, connection error, malformed reply), `select.on_jev_error` decides: `reach` (default: select every reached test, exit 0, one stderr line `jevtest: Jev failed: <cause>; selecting every reached test (on_jev_error = reach)`), `full`, or `fail`. Jev never blocks longer than `jev.timeout_secs` in total.
+The Decisions API call: `POST {decider.base_url}/decisions` with exactly `model`, `state` (the change:
+changed packages, changed items, the diff) and `questions` (named `q0`, `q1`, …, each
+`{"type": "noul", "instructions": {...}, "criteria": {"true": ..., "false": ...}}`). A 429 waits
+`Retry-After` (up to the deadline; every worker holds back, not only the one that got it) and retries; 500, 502, 503 and 504 back off and retry (up to 4 tries); 400, 401, 403 and
+404 are never retried; a non-200 body is quoted only when it is JSON (a 504 may be HTML). `decider.max_state_chars` bounds the whole state (changed symbols take at most a quarter, the diff the
+rest, each list ending in `… and N more` when cut) and `max_group_chars` bounds a group question's test
+names and context, so state plus one question stays under the 256K-token context; a 400 saying it did
+not fails with a hint to lower them. A 413 (body over 32 MiB) splits the batch.
+
+If Decider fails (any HTTP error after retries, timeout, connection error, an answer missing a
+question, of the wrong type or outside 0..1), `select.on_decider_error` decides: `reach` (default:
+select every reached test, exit 0, one stderr line `decidertest: Decider failed: <cause>; selecting
+every reached test (on_decider_error = reach)`), `full`, or `fail`. After the first failed request the
+rest of the run asks nothing more. A test with any failed question is selected (`decider-failed`), never
+ranked on the views that did answer. Decider never blocks longer than `decider.timeout_secs` in total.
+
+## Threshold
+
+Decider answers each `noul` question with a probability of yes, 0 to 1. For per-test questions
+these probabilities are low and conservative: most tests score near 0, and a thin tail reaches 0.3
+and above. Recalibrate after switching models (the `-latest` aliases move; use a versioned id). The
+API documents that identical requests can differ in the second decimal, so keep thresholds away from
+the edges.
+
+Defaults:
+
+- `select.threshold = 0.3`. jevtest's 0.85 was calibrated for TypeSafe Jev; Decider rarely answers
+  that high, so at 0.85 the threshold adds almost nothing beyond the top-N picks. The threshold must
+  sit above the 0.2 static-evidence boost, or every test with any evidence passes. At 0.3 a test with
+  transitive evidence needs a yes-probability of 0.1, one without evidence needs 0.3.
+- `select.group_threshold = 0.1` (unchanged from jevtest).
+- `decider.concurrency = 8`, `decider.max_questions = 12000`, so a reach of several thousand tests is
+  judged in full within the 60 s budget instead of leaving tests unjudged (and selected).
+
+Tests whose link to the change is through data rather than code (recorded fixtures, replay files)
+can score near 0 at any threshold that keeps the selection smaller than the reach. Use `[[rule]]`s
+for such data-driven tests, and keep the full suite in CI.
 
 ## Coverage map
 
@@ -182,29 +226,29 @@ function cannot change outcome because of that function's body. It costs nothing
 once (nightly on the default branch) and every selection reads it.
 
 ```sh
-cargo jevtest coverage build                # all tests; writes .jevtest/coverage.json.gz
-cargo jevtest coverage build --out /tmp/cov.json.gz -- -p core --run-ignored all   # extra nextest args after --
-cargo jevtest coverage info                 # path, commit, age (commits, days), tests, functions, size
+cargo decidertest coverage build                # all tests; writes .decidertest/coverage.json.gz
+cargo decidertest coverage build --out /tmp/cov.json.gz -- -p core --run-ignored all   # extra nextest args after --
+cargo decidertest coverage info                 # path, commit, age (commits, days), tests, functions, size
 ```
 
 `coverage build` needs cargo-nextest and LLVM tools whose major version matches `rustc -vV`'s `LLVM
 version` (`rustup component add llvm-tools`, or `coverage.llvm_bin`). It builds with `-C
-instrument-coverage` in its own target dir (`target/jevtest-cov`), runs every test in its own process
-(`--no-fail-fast`; failing tests are mapped too) with jevtest as the target runner, which gives each
+instrument-coverage` in its own target dir (`target/decidertest-cov`), runs every test in its own process
+(`--no-fail-fast`; failing tests are mapped too) with decidertest as the target runner, which gives each
 test its own `LLVM_PROFILE_FILE`. It then merges each test's profiles (`llvm-profdata merge
 -sparse`), keeps the functions with a non-zero entry count that live in workspace source files, and
-names them as jevtest names changed items (`Type::method`, `name`; closures and generic instances fold
+names them as decidertest names changed items (`Type::method`, `name`; closures and generic instances fold
 into the enclosing item) via one `llvm-cov export` per binary. Tests spawning the workspace's own
 binaries are covered too. The map is gzip JSON: `version`, `commit`, `built_at`, `rustc`,
 `functions [{file, name, start, end}]`, `tests [{package, binary_id, name, functions}]`.
 
-Policies (`coverage.policy`), applied after static evidence and before Jev:
+Policies (`coverage.policy`), applied after static evidence and before Decider:
 
 | Policy | Tests that execute a changed function | Tests the map knows that execute none |
 |---|---|---|
 | `gate` (default) | go on to screening and judging (evidence `covered(n)`) | dropped (`not-covered`) unless they have static evidence or must run |
 | `must` | always run (`covered`) | unchanged |
-| `boost` | skip screening, +0.3 score | unchanged |
+| `boost` | skip screening, +0.2 score (jevtest: +0.3; lowered so it stays under the 0.3 threshold) | unchanged |
 | `off` | layer skipped | |
 
 The gate steps aside, per package, when a change is coverage-blind: a changed item that is not a
@@ -221,24 +265,24 @@ renamed files match through the diff's old path.
 
 Staleness: a map more than `max_age_commits` commits behind the change base, or built on a commit
 not in `HEAD`'s history, downgrades `gate`/`must` to `boost` (one summary line). No map: the layer is
-skipped with `coverage: no map (cargo jevtest coverage build)`.
+skipped with `coverage: no map (cargo decidertest coverage build)`.
 
 Nightly CI recipe (GitHub Actions shape; any CI works):
 
 ```yaml
-- run: rustup component add llvm-tools && cargo install cargo-nextest jevtest --locked
-- run: cargo jevtest coverage build          # on the default branch, nightly
+- run: rustup component add llvm-tools && cargo install cargo-nextest --locked && cargo install --path <decidertest checkout> --locked
+- run: cargo decidertest coverage build          # on the default branch, nightly
 - uses: actions/upload-artifact@v4
-  with: { name: jevtest-coverage, path: .jevtest/coverage.json.gz }
+  with: { name: decidertest-coverage, path: .decidertest/coverage.json.gz }
 ```
 
-PR lanes download the artifact to `.jevtest/coverage.json.gz` (or point `coverage.map` at it) before
-`cargo jevtest run`. Locally, `cargo jevtest coverage build` on the default branch works the same.
+PR lanes download the artifact to `.decidertest/coverage.json.gz` (or point `coverage.map` at it) before
+`cargo decidertest run`. Locally, `cargo decidertest coverage build` on the default branch works the same.
 
 Limits: coverage is from one run, so code reached only under other inputs, timing, features or
 environment is not in it; ignored tests are mapped only with `-- --run-ignored all`; tests that abort
 before exiting write no profile and stay unknown (never gated); doc tests are not mapped.
-Add `.jevtest/` to `.gitignore` unless you want to commit the map.
+Add `.decidertest/` to `.gitignore` unless you want to commit the map.
 
 ## Configuration reference
 
@@ -249,18 +293,18 @@ names the key.
 
 | Key | Default | Meaning | CLI |
 |---|---|---|---|
-| `top_n` | `30` | Top N tests per Jev view are selected | `--top-n N` |
+| `top_n` | `30` | Top N tests per Decider view are selected | `--top-n N` |
 | `top_fraction` | `0.25` | ...but at most this share (0..1) of the tests a view ranked, so small pools stay narrow | `--top-fraction F` |
-| `threshold` | `0.85` | Score at or above is always selected. The summary's `judging:` line (and the report's `picks`) says how many tests top-n and threshold each picked, and how many only one of them did, so you can tune both | `--threshold F` |
-| `group_threshold` | `0.1` | Stage-1 screening cutoff; groups with static evidence are never screened out | `--group-threshold F` |
+| `threshold` | `0.3` | Score (yes-probability + boost) at or above is always selected; see [Threshold and measurements](#threshold). The summary's `judging:` line (and the report's `picks`) says how many tests top-n and threshold each picked, and how many only one of them did, so you can tune both | `--threshold F` |
+| `group_threshold` | `0.1` | Stage-1 screening cutoff on the group's yes-probability; groups with static evidence are never screened out | `--group-threshold F` |
 | `max_tests` | `0` | Cap; `0` = none. Drops lowest-scored non-must picks | `--max-tests N` |
 | `min_tests` | `0` | Pad with the next-best scores | |
 | `static_evidence` | `"must"` | `must` \| `boost` \| `off`: how `Direct`/`Helper` evidence counts | |
 | `call_graph_depth` | `2` | Name-based caller hops inside affected crates | |
 | `reach_depth` | `0` | `0` = all transitive reverse deps; N = N hops | |
-| `non_rust` | `"whole-package"` | `whole-package` \| `jev`: non-`.rs` files inside a package | |
-| `on_jev_error` | `"reach"` | `reach` (every reached test) \| `full` \| `fail` | |
-| `without_jev` | `"reach"` | Selection when Jev is not used (no key, `--no-jev`): `reach` (every test in reached crates) \| `evidence` (must-runs + static evidence + rules + `tests.always`) | `--without-jev reach\|evidence` |
+| `non_rust` | `"whole-package"` | `whole-package` \| `decider`: non-`.rs` files inside a package (`decider`: the package counts as changed and Decider reads the diff) | |
+| `on_decider_error` | `"reach"` | `reach` (every reached test) \| `full` \| `fail` | |
+| `without_decider` | `"reach"` | Selection when Decider is not used (no key, `--no-decider`): `reach` (every test in reached crates) \| `evidence` (must-runs + static evidence + rules + `tests.always`) | `--without-decider reach\|evidence` |
 | `runner` | `"auto"` | `auto` (nextest if installed, else `cargo test` with one stderr notice) \| `nextest` \| `cargo` | `--runner auto\|nextest\|cargo` |
 
 ### `[paths]`
@@ -269,7 +313,7 @@ names the key.
 |---|---|---|
 | `ignore` | `["**/*.md", "docs/**", ".github/**"]` | Changes here are ignored |
 | `full_run` | `["rust-toolchain", "rust-toolchain.toml", ".cargo/**", ".config/nextest.toml"]` | Changes here escalate to the full suite. The explicit override: list `Cargo.toml` or `Cargo.lock` here to make any change to them a full run again |
-| `outside` | `"referenced"` | A changed file outside every package and every path dependency. `referenced`: the packages whose Rust source (build.rs included; comments do not count) names it in a string literal run whole. A literal names a file when a path-like word in it ends with the file's path or last two components, or with two consecutive components of a parent directory; when the whole literal is the top-level directory the file sits directly in (`"migrations"`, `"../../migrations"`); when a word ends with its basename and that basename has an extension, at least 5 characters and is not a common name (`mod.rs`, `lib.rs`, `main.rs`, `README.md`, `AGENTS.md`, `Cargo.toml`, `index.html`); or, for a changed submodule (gitlink), when a word runs through the submodule's last two components into it (`"../../../proto/manifesto/evm"` for `proto/manifesto`). So `include_str!("../../docs/openapi.json")` and `sqlx::migrate!("../../migrations")` count, a literal `"0"` or `"lib.rs"` does not. Each file's literals are cached by blob id under `jev.cache_dir`, so a run reads and tokenizes only files that changed since the last one. Files nothing names are ignored, listed on one summary line (`outside_ignored_files` in the report). `full`: any such file runs the full suite. `ignore`: such files never matter |
+| `outside` | `"referenced"` | A changed file outside every package and every path dependency. `referenced`: the packages whose Rust source (build.rs included; comments do not count) names it in a string literal run whole. A literal names a file when a path-like word in it ends with the file's path or last two components, or with two consecutive components of a parent directory; when the whole literal is the top-level directory the file sits directly in (`"migrations"`, `"../../migrations"`); when a word ends with its basename and that basename has an extension, at least 5 characters and is not a common name (`mod.rs`, `lib.rs`, `main.rs`, `README.md`, `AGENTS.md`, `Cargo.toml`, `index.html`); or, for a changed submodule (gitlink), when a word runs through the submodule's last two components into it (`"../../../proto/manifesto/evm"` for `proto/manifesto`). So `include_str!("../../docs/openapi.json")` and `sqlx::migrate!("../../migrations")` count, a literal `"0"` or `"lib.rs"` does not. Each file's literals are cached by blob id under `decider.cache_dir`, so a run reads and tokenizes only files that changed since the last one. Files nothing names are ignored, listed on one summary line (`outside_ignored_files` in the report). `full`: any such file runs the full suite. `ignore`: such files never matter |
 
 #### Manifests and the lockfile
 
@@ -279,7 +323,7 @@ old side against new; the decision is recorded in the escalations (`ignored`, `c
 | What changed | Decision |
 |---|---|
 | Only workspace-member versions: `[workspace.package] version`, a member's `[package] version`, `version` on a dependency entry that is a `path` to a member, members' entries in `Cargo.lock` | Ignored (release version stamps) |
-| A member's dependency tables (`[dependencies]`, `[dev-dependencies]`, `[build-dependencies]`, `[target.*.…]`) and nothing else in its manifest | That package counts as changed: reach and Jev apply; its tests carry evidence `dependency` |
+| A member's dependency tables (`[dependencies]`, `[dev-dependencies]`, `[build-dependencies]`, `[target.*.…]`) and nothing else in its manifest | That package counts as changed: reach and Decider apply; its tests carry evidence `dependency` |
 | Anything else in a member's manifest | That package runs whole |
 | External packages in `Cargo.lock` (added, removed, version, checksum or dependencies changed) | Every member depending on them, directly or transitively through the lockfile graph, counts as changed, with evidence `dependency` naming them |
 | Anything else in the root `Cargo.toml` (profiles, `[patch]`, features, `[workspace.dependencies]`, members) or the lockfile's format | Full run |
@@ -291,7 +335,7 @@ makes the members depending on it changed, the same way, found through `Cargo.lo
 ### `[[rule]]` (repeatable)
 
 Path-triggered must-runs. `when` is a list of globs; set any of `run`, `packages`, `full`. A rule
-adds to what jevtest does with the matched file on its own (a non-Rust file's whole-package run, a
+adds to what decidertest does with the matched file on its own (a non-Rust file's whole-package run, a
 `paths.outside = "referenced"` match, a `.rs` file's changed items); `exclusive = true` makes the
 rule replace that handling, e.g. to narrow a migration's whole-package run to the test binaries
 that apply migrations. `paths.full_run` still wins over every rule.
@@ -302,7 +346,7 @@ that apply migrations. `paths.full_run` still wins over every rule.
 | `run` | `[]` | nextest filtersets that must run |
 | `packages` | `[]` | Packages run whole |
 | `reach` | `true` | `packages` also reach their reverse dependencies, as a changed package does (`select.reach_depth` applies); `false` keeps only the named packages |
-| `exclusive` | `false` | The rule replaces jevtest's own handling of the matched file instead of adding to it |
+| `exclusive` | `false` | The rule replaces decidertest's own handling of the matched file instead of adding to it |
 | `full` | `false` | Escalate to the full suite |
 
 Example: migrations change behaviour no Rust symbol shows.
@@ -330,23 +374,24 @@ full = true
 | `always` | `[]` | nextest filtersets that always run (smoke tests) |
 | `never` | `[]` | Quarantine; dropped unless the test itself changed |
 
-### `[jev]`
+### `[decider]`
 
 | Key | Default | Meaning |
 |---|---|---|
-| `model` | `"jev-latest"` | Model id; env `TYPESAFE_MODEL` overrides |
-| `base_url` | `"https://api.typesafe.ai/v1"` | API base URL; env `TYPESAFE_BASE_URL` overrides |
-| `key_env` | `["TYPESAFE_API_KEY", "AI_GATEWAY_API_KEY"]` | Env vars searched for the key, in order |
-| `key_file` | `"~/.config/jevtest/typesafe.key"` | Key file, used when no env var is set |
+| `model` | `"pplx-decider-v1.3"` | Decider model id; env `DECIDERTEST_MODEL` overrides. Prefer a versioned id: thresholds were calibrated on this one |
+| `base_url` | `"https://api.perplexity.ai/v1"` | Not settable in a config file. Env `DECIDERTEST_BASE_URL` overrides (https, or http to loopback); requests go to `{base_url}/decisions` |
+| `key_env` | `["PERPLEXITY_API_KEY"]` | Not settable in a config file |
+| `key_file` | `"~/.config/decidertest/api_key"` | Not settable in a config file |
 | `views` | `["names", "body"]` | Stage-2 views |
-| `batch` | `100` | Questions per request |
-| `concurrency` | `4` | Parallel requests |
-| `max_questions` | `6000` | Upper bound on questions per run |
-| `max_state_chars` | `24000` | Diff/context size sent per request |
-| `max_test_chars` | `800` | Test source per `body` question |
-| `max_group_chars` | `600` | Group description per screening question |
-| `timeout_secs` | `30` | Jev time budget; Jev never blocks longer than this in total |
-| `cache_dir` | `"~/.cache/jevtest"` | Answer cache. Each answer is keyed on its own by sha256 of the model, the change state (diff, changed packages and items) and the question; the answers to one change state share one append-only `.answers` file. Editing a `[[rule]]` or a threshold re-asks nothing already answered for the same change. Per-request cache files of jevtest 0.3.0 and earlier are ignored (`cache clear` removes them). Also holds `literals-v1/`, the per-blob string-literal index of `paths.outside = "referenced"` (`cache clear` removes it too) |
+| `batch` | `100` | Questions per request (the state is billed once per request) |
+| `concurrency` | `8` | Requests in flight at once (a 413 split can briefly add more; starts stay paced) |
+| `requests_per_second` | `5` | Request starts per second, 1 to 10 (the API allows 10 per second per organization, shared by every client) |
+| `max_questions` | `12000` | Upper bound on questions per run; tests past it are selected unjudged |
+| `max_state_chars` | `24000` | Size of the state sent per request: changed symbols (at most a quarter) plus the diff (at most 200,000) |
+| `max_test_chars` | `800` | Test source per `body` question (at most 50,000) |
+| `max_group_chars` | `600` | Group context, and separately the group's test names, per screening question (at most 50,000) |
+| `timeout_secs` | `60` | Decider time budget; every request of a run, retries included, ends within it |
+| `cache_dir` | `"~/.cache/decidertest"` | Answer cache. Each answer is keyed on its own by sha256 of the endpoint, the model, the change state (diff, changed packages and items) and the question; the answers to one change state share one append-only `.answers` file, one `<key> <answer> ok` line each (a line cut short is ignored). Editing a `[[rule]]` or a threshold re-asks nothing already answered for the same change. Also holds `literals-v1/`, the per-blob string-literal index of `paths.outside = "referenced"` (`cache clear` removes it too) |
 
 ### `[changes]`
 
@@ -371,7 +416,7 @@ See [Coverage map](#coverage-map).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `map` | `".jevtest/coverage.json.gz"` | Map path (repo-relative or absolute); `coverage build` writes it, selection reads it |
+| `map` | `".decidertest/coverage.json.gz"` | Map path (repo-relative or absolute); `coverage build` writes it, selection reads it |
 | `policy` | `"gate"` | `gate` \| `must` \| `boost` \| `off`: what tests that execute a changed function get, and whether the rest are dropped |
 | `max_age_commits` | `200` | A map further behind the change base, or built on a commit not in `HEAD`'s history, downgrades `gate`/`must` to `boost` |
 | `llvm_bin` | `""` | Directory with `llvm-profdata` and `llvm-cov`; empty = rustc sysroot (`llvm-tools`), `PATH`, Homebrew `llvm` |
@@ -379,14 +424,14 @@ See [Coverage map](#coverage-map).
 
 ### Profiles
 
-`[profile.NAME]` takes any `[select]`, `[changes]`, `[jev]`, `[tests]` or `[coverage]` key, flat. Choose it with `--profile NAME`
-or `JEVTEST_PROFILE=NAME`.
+`[profile.NAME]` takes any `[select]`, `[changes]`, `[decider]`, `[tests]` or `[coverage]` key, flat. Choose it with `--profile NAME`
+or `DECIDERTEST_PROFILE=NAME`.
 
 ```toml
 [profile.ci]
 top_n = 60
-threshold = 0.5
-on_jev_error = "full"
+threshold = 0.2           # below the 0.2 boost: every test with static evidence runs
+on_decider_error = "full"
 ```
 
 ### Global flags
@@ -395,7 +440,7 @@ Change scope: `--changes MODE`, `--uncommitted`, `--staged`, `--unstaged`, `--br
 `--commit REV`, `--since WHEN`, `--base REV`, `--head REV`, `--range A..B`, `--files PATH_OR_GLOB`.
 
 Other: `--profile NAME`, `--config PATH`,
-`--format human|json|command|filter|list`, `--json PATH`, `--no-jev`, `--without-jev reach|evidence`,
+`--format human|json|command|filter|list`, `--json PATH`, `--no-decider`, `--without-decider reach|evidence`,
 `--offline`, `--top-n N`, `--top-fraction F`, `--threshold F`, `--group-threshold F`, `--max-tests N`,
 `--runner auto|nextest|cargo`, `-v`.
 
@@ -414,7 +459,7 @@ Other: `--profile NAME`, `--config PATH`,
 profile, config path, changed files, ignored files, `outside_ignored_files`, escalations (`kind`:
 `full`, `whole`, `changed`, `ignored`), rules fired, changed, reached, whole and `dependency_packages`,
 changed items, `picks` (`top_n`, `threshold`, `only_top_n`, `only_threshold`), `filtersets_run`,
-per-stage Jev usage (asked, requests, splits, `cache_hits` = questions answered from the cache,
+per-stage Decider usage (asked, requests, splits, `cache_hits` = questions answered from the cache,
 input/output tokens, ms, `est_cost_usd`), `timings_ms` (wall time per layer; `-v` prints the same on
 stderr), the filter and the command, and one entry per candidate:
 
@@ -440,54 +485,69 @@ Exit codes:
 |---|---|
 | `0` | OK, including "nothing worth running" |
 | `1` | Usage, config or git error |
-| runner's code | `cargo jevtest run` returns what nextest or cargo test returned |
+| runner's code | `cargo decidertest run` returns what nextest or cargo test returned |
 
 ## CI usage
 
-Use jevtest as a pre-merge fast lane; keep the full suite on main and for releases.
+Use decidertest as a pre-merge fast lane; keep the full suite on main and for releases.
 
 ```sh
 git fetch --no-tags origin main            # the branch scope needs the base branch
-cargo jevtest run --profile ci --branch origin/main --json jevtest-report.json
+cargo decidertest run --profile ci --branch origin/main --json decidertest-report.json
 ```
 
-- Set `TYPESAFE_API_KEY` as a CI secret. Without it the lane still runs, at reach level.
-- Persist `~/.cache/jevtest` (or `jev.cache_dir`) between runs so reruns of the same diff are free.
-- Release and main-branch builds: run the full suite (`cargo nextest run --workspace`), not jevtest.
+- Set `PERPLEXITY_API_KEY` as a CI secret. Without it the lane still runs, at reach level.
+- Persist `~/.cache/decidertest` (or `decider.cache_dir`) between runs so reruns of the same diff are free.
+- Release and main-branch builds: run the full suite (`cargo nextest run --workspace`), not decidertest.
 
 ## Cost and latency
 
-- Price: $0.042 per million input tokens; output tokens are free.
-- Measured on a 25-crate production Rust workspace (1,717 tests), three changes: ≈ $0.002 / $0.011 / $0.024 per uncached run (46k / 250k / 578k input tokens); Jev wall time 0.9 / 1.4 / 2.8 s.
-- Requests run in parallel (`jev.concurrency`) and batched (`jev.batch`); the diff is billed once per request.
-- Answers are cached in `~/.cache/jevtest` per question, so reruns on the same diff cost nothing,
-  and so does re-selecting after changing `[[rule]]`s, thresholds or `top_n`. Clear with `cargo jevtest cache clear`.
-- `est_cost_usd` in the report gives the estimate for each run.
+- Price: $0.02 per million input tokens for `pplx-decider-v1.3` and the other 27B models, $0.01 for
+  `pplx-decider-flash-v1.3`; output tokens are free. `est_cost_usd` in the report uses the price of
+  `decider.model`.
+- Each request carries the change (changed packages, changed items and the `-U5` diff, at most
+  `decider.max_state_chars`) as `state`, billed once per request, and up to `decider.batch` questions.
+  A judged test costs two questions (one per view).
+- Requests run in parallel (`decider.concurrency`), their starts paced to `decider.requests_per_second`
+  (the API allows 10 per second per organization). A 429 waits `Retry-After`; 500/502/503/504 back off.
+  Every request of a run ends within `decider.timeout_secs`.
+- Answers are cached in `~/.cache/decidertest` per question, so reruns on the same change cost nothing,
+  and so does re-selecting after changing `[[rule]]`s, thresholds or `top_n`. Clear with
+  `cargo decidertest cache clear`.
 
 ## Troubleshooting
 
 | Symptom | Cause | Do |
 |---|---|---|
-| stderr line says Jev is skipped | No key | See [Key setup](#key-setup). Default `without_jev = "reach"` runs every reached test; `--without-jev evidence` narrows to must-runs, static evidence, rules and `tests.always` |
+| stderr line says Decider is skipped | No key | See [Key setup](#key-setup). Default `without_decider = "reach"` runs every reached test; `--without-decider evidence` narrows to must-runs, static evidence, rules and `tests.always` |
 | stderr notice that `cargo test` is used | `runner = "auto"` and cargo-nextest is missing | Nothing, or `cargo install cargo-nextest --locked` for faster runs and `-E` filtersets |
 | runner not found with `--runner nextest` | cargo-nextest missing | `cargo install cargo-nextest --locked`, or `--runner auto` |
-| Escalated to a full run | A `paths.full_run` path changed, the root `Cargo.toml` changed beyond versions (profiles, `[patch]`, workspace dependencies), a `[[rule]]` with `full = true` fired, `paths.outside = "full"` with a file outside every package, or Jev failed with `on_jev_error = "full"` | Read the escalations in the summary or `--format json`; let it run |
-| Selection is much larger than expected | No key or `--no-jev` with `without_jev = "reach"`; Jev failed (stderr `jevtest: Jev failed: <cause>; …`) and `on_jev_error = "reach"`; or `--offline` with uncached questions (unjudged → selected) | Check the summary and `cargo jevtest doctor`; add a key, or use `--without-jev evidence` |
-| HTTP 400 `max_tokens_exceeded` in `-v` output | Request too large | Nothing: jevtest splits the batch in half recursively and caches the refusal; refusals are not charged. The report counts `splits` |
-| No network | Offline | `cargo jevtest run --offline`: cached answers are used; tests with uncached questions are unjudged and selected |
-| Expected test not selected | Low score or no static link | `cargo jevtest explain <PATTERN>`; add a `[[rule]]` or `tests.always` entry |
-| Config error naming an unknown key (exit 1) | Typo in `jevtest.toml` or a key in the wrong table | Fix the named key |
+| Escalated to a full run | A `paths.full_run` path changed, the root `Cargo.toml` changed beyond versions (profiles, `[patch]`, workspace dependencies), a `[[rule]]` with `full = true` fired, `paths.outside = "full"` with a file outside every package, or Decider failed with `on_decider_error = "full"` | Read the escalations in the summary or `--format json`; let it run |
+| Selection is much larger than expected | No key or `--no-decider` with `without_decider = "reach"`; Decider failed (stderr `decidertest: Decider failed: <cause>; …`) and `on_decider_error = "reach"`; or `--offline` with uncached questions (unjudged → selected) | Check the summary and `cargo decidertest doctor`; add a key, or use `--without-decider evidence` |
+| `Decider failed: HTTP 400 (request rejected): Decision question requires N tokens … exceeding maximum context length` | The state plus one question is over 256K tokens (unusual text can run near one char per token) | Lower `decider.max_state_chars`, `max_test_chars` or `max_group_chars`; this run selected every reached test |
+| Config error: `decider.base_url cannot be set in a config file` (also `key_env`, `key_file`) | A `decidertest.toml` or profile sets where the key goes | Remove the key; use `DECIDERTEST_BASE_URL` in the environment |
+| `Decider failed: HTTP 429 (rate limited)` | Over 10 requests per second or the token-per-minute limit for the organization (other clients count) | Lower `decider.requests_per_second` or `decider.concurrency`; this run selected every reached test |
+| `Decider failed: HTTP 401 (API key rejected)` | Wrong or revoked key | Fix the key; see [Key setup](#key-setup) |
+| No network | Offline | `cargo decidertest run --offline`: cached answers are used; tests with uncached questions are unjudged and selected |
+| Expected test not selected | Low score or no static link | `cargo decidertest explain <PATTERN>`; add a `[[rule]]` or `tests.always` entry |
+| Config error naming an unknown key (exit 1) | Typo in `decidertest.toml` or a key in the wrong table | Fix the named key |
 | Default branch cannot be resolved | No `origin/HEAD`, `origin/main`, `origin/master`, `main` or `master` | Set `changes.default_branch`, or pass `--branch BASE` / `--base REV` |
-| Wrong change scope in the `jevtest: changes = …` line | `auto` guessed differently from what you meant | Pass a scope flag (`--uncommitted`, `--branch`, `--last N`, …); see [Choosing what changed](#choosing-what-changed) |
+| Wrong change scope in the `decidertest: changes = …` line | `auto` guessed differently from what you meant | Pass a scope flag (`--uncommitted`, `--branch`, `--last N`, …); see [Choosing what changed](#choosing-what-changed) |
 | `coverage:` line says `no gating in [...]` | The diff touches something coverage cannot see (see `blind_items` in `--format json`) | Nothing: those packages are selected as without a map |
 | `coverage build` fails on llvm tools | No `llvm-profdata`/`llvm-cov` matching rustc's LLVM major | `rustup component add llvm-tools`, or set `coverage.llvm_bin` |
 
 ## Limits
 
 - Static evidence is name-based (syn, no type resolution). Two functions with the same name in
-  different modules look the same; a call through a trait object or a closure may not be seen. Jev
-  and the top-N policy cover what static evidence misses.
+  different modules look the same; a call through a trait object or a closure may not be seen. Decider
+  and the top-N policy cover some of what static evidence misses.
 - Tests generated by macros (`rstest` cases, `test-case`, custom harnesses) are invisible to the
   syn scan. Cover them with a `[[rule]]` that runs their package whole (`packages = [...]`).
 - Doc tests are not run by nextest. Run `cargo test --doc` separately when you change public docs.
-- The figures in the [README](../README.md) are early, small samples from two repositories, not a guarantee of recall.
+- Decider is not a guarantee of recall: failing tests linked to the change only through data can
+  score near 0 and be left out.
+- A workspace below the git root (say `rust/`) loads when you run from inside it. Path globs
+  (`paths.full_run`, `paths.ignore`, `[[rule]] when`) stay relative to the git root, and
+  `coverage build` still expects the workspace at the git root.
+- `select.threshold` and `group_threshold` were calibrated on `pplx-decider-v1.3`. Another model
+  (including Flash) needs its own calibration.

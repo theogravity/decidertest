@@ -172,7 +172,7 @@ impl Index {
     }
 }
 
-/// The cache subdirectory holding the literal index (`cargo jevtest cache clear` removes it).
+/// The cache subdirectory holding the literal index (`cargo decidertest cache clear` removes it).
 pub const INDEX_DIR: &str = "literals-v1";
 
 /// Cache key of working-tree content (no blob id there): its sha256.
