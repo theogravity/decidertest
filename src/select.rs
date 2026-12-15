@@ -605,22 +605,55 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
         }
     }
     let owners = kept;
+    // `tests/misc.rs` declared by `mod misc;` in another integration test root (a test target that
+    // gathers its modules, as ripgrep's `tests/tests.rs`) is module `misc` of that test.
+    let rel_of = |i: usize| -> &str {
+        let pdir = ws.packages[owners[i].0].dir.as_str();
+        let path = sources[i].0.as_str();
+        if pdir.is_empty() { path } else { &path[pdir.len() + 1..] }
+    };
+    let mut test_mods: HashSet<(usize, String)> = HashSet::new();
+    for (i, (_, src)) in sources.iter().enumerate() {
+        if let Some(name) = rel_of(i).strip_prefix("tests/").filter(|r| !r.contains('/'))
+            && name.ends_with(".rs")
+        {
+            test_mods.extend(scan::declared_mods(src).into_iter().map(|m| (owners[i].0, format!("tests/{m}.rs"))));
+        }
+    }
     // One parse per file serves discovery and, when it runs, static evidence.
     let want_evidence = sel.static_evidence != StaticEvidence::Off && !out.items.is_empty();
     let found = parse_parallel(&sources, |i, file| {
         let (path, src) = &sources[i];
-        let pdir = ws.packages[owners[i].0].dir.as_str();
-        let rel = if pdir.is_empty() { path.as_str() } else { &path[pdir.len() + 1..] };
-        let (tests, ctx) = scan::tests_in(file, path, &scan::module_base(rel), src);
-        (tests, ctx, want_evidence.then(|| evidence::local(file)))
+        let rel = rel_of(i);
+        let base = match rel.strip_prefix("tests/").and_then(|r| r.strip_suffix(".rs")) {
+            Some(m) if test_mods.contains(&(owners[i].0, rel.to_owned())) => vec![m.to_owned()],
+            _ => scan::module_base(rel),
+        };
+        (scan::tests_in(file, path, &base, src), want_evidence.then(|| evidence::local(file)))
     });
+    // Test macros a package defines, for invocations in files other than the defining one.
+    let mut package_macros: HashMap<usize, scan::TestMacros> = HashMap::new();
+    for (&(pkg, _), found) in owners.iter().zip(&found) {
+        if let Ok((scanned, _)) = found {
+            let table = package_macros.entry(pkg).or_default();
+            for (name, m) in &scanned.macros {
+                table.entry(name.clone()).or_insert_with(|| m.clone());
+            }
+        }
+    }
     // (file, module) → that module's context for stage-1 group questions.
     let mut contexts: HashMap<(String, String), String> = HashMap::new();
     let mut candidates: Vec<Candidate> = Vec::new();
     let mut locals: Vec<Option<evidence::LocalFile>> = Vec::with_capacity(sources.len());
     for (((pkg, depth), (path, _)), found) in owners.iter().copied().zip(&sources).zip(found) {
         let (tests, ctx, local) = match found {
-            Ok(found) => found,
+            Ok((scanned, local)) => {
+                let mut tests = scanned.tests;
+                if let Some(macros) = package_macros.get(&pkg) {
+                    scan::resolve(scanned.invocations, macros, path, &mut tests);
+                }
+                (tests, scanned.contexts, local)
+            }
             Err(e) => {
                 locals.push(None);
                 whole_package(&mut out.whole, &mut out.escalations, pkg, path, format!("does not parse: {e}"));
