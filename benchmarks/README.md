@@ -26,7 +26,9 @@ their code is copied into this repository.
   tests are known by running the suite: `bench.py truth <case>` runs
   `cargo test --workspace --no-fail-fast` at the base and with the patch, and records the tests that
   fail only with the patch (doc tests excluded: nextest does not run them, and decidertest does not
-  select them). This is the method jevtest's README describes.
+  select them). This is the method jevtest's README describes. On clap, about a hundred tests already
+fail at the base on macOS, and how many depends on the environment (`failing_at_base` in
+`cases.json`); they are left out, so clap's counts cover only tests the patch alone breaks.
 
 Each planted bug was made by hand-editing one function of the pinned base to a plausible mistake (the
 case's `description` says which), then saving `git diff` as the patch. A caught failing test is one
