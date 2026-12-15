@@ -287,6 +287,9 @@ pub struct Decider {
     /// Each entry is one of [`VIEWS`]; [`load`] rejects anything else.
     pub views: Vec<String>,
     pub wording: Wording,
+    /// Ask the body question only for tests whose names answer reaches this; 0 asks it of every
+    /// judged test.
+    pub body_gate: f64,
     pub batch: usize,
     pub concurrency: usize,
     /// Request starts per second, at most [`MAX_REQUESTS_PER_SECOND`].
@@ -313,6 +316,7 @@ impl Default for Decider {
             key_file: "~/.config/decidertest/api_key".into(),
             views: strings(&VIEWS),
             wording: Wording::Full,
+            body_gate: 0.0,
             batch: 400,
             concurrency: 8,
             requests_per_second: 5,
@@ -513,6 +517,9 @@ impl Config {
                 "decider.base_url = {} must be https:// (plain http only to localhost, 127.0.0.1 or [::1]): the API key travels with every request",
                 j.base_url
             ));
+        }
+        if !(0.0..1.0).contains(&j.body_gate) {
+            return Err(format!("decider.body_gate = {} must be at least 0 and below 1", j.body_gate));
         }
         if j.views.is_empty() {
             return Err(format!("decider.views is empty; use any of {VIEWS:?}"));
@@ -716,6 +723,7 @@ pub const TEMPLATE: &str = r#"# decidertest.toml — settings for `cargo decider
 # and the key comes from env PERPLEXITY_API_KEY, else the file ~/.config/decidertest/api_key.
 # views = ["names", "body"]                     # judging views: names (test identity) and/or body (test source)
 # wording = "full"                              # full: every question repeats the question and criteria; compact: said once per request
+# body_gate = 0.0                               # > 0: ask the body question only of tests whose names answer reaches this
 # batch = 400                                   # questions per API request (the diff is billed once per request)
 # concurrency = 8                               # API requests in flight at once (starts are still paced by requests_per_second)
 # requests_per_second = 5                       # request starts per second (the API allows 10 per organization)

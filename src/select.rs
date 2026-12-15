@@ -1024,8 +1024,12 @@ fn judge_all(
         }
     }
 
-    // Stage 2: every surviving test, one question per view, all views in the same requests.
+    // Stage 2: every surviving test, one question per view, all views in the same requests. With
+    // `body_gate`, the names questions go first and only tests whose names answer reaches the gate
+    // get a body question.
     let views: Vec<usize> = VIEWS.iter().enumerate().filter(|(_, v)| j.views.iter().any(|w| w == *v)).map(|(i, _)| i).collect();
+    let body_gated = j.body_gate > 0.0 && views == [0, 1];
+    let first: &[usize] = if body_gated { &views[..1] } else { &views };
     let mut judged: Vec<usize> = Vec::new();
     let mut questions: Vec<Value> = Vec::new();
     for (i, c) in candidates.iter_mut().enumerate() {
@@ -1039,7 +1043,7 @@ fn judge_all(
         budget -= views.len();
         judged.push(i);
         let package = &ws.packages[c.pkg].name;
-        for &v in &views {
+        for &v in first {
             questions.push(if v == 0 {
                 decider::names_question(j.wording, package, &c.test)
             } else {
@@ -1050,20 +1054,38 @@ fn judge_all(
     if questions.is_empty() {
         return Ok(());
     }
-    let (answers, usage) = client.judge(&state, &questions, j.batch, j.concurrency);
-    for (&i, answers) in judged.iter().zip(answers.chunks(views.len())) {
-        let c = &mut candidates[i];
-        for (&v, a) in views.iter().zip(answers) {
-            if let Answer::Noul(n) = a {
-                c.nouls[v] = Some(*n);
+    let (answers, mut usage) = client.judge(&state, &questions, j.batch, j.concurrency);
+    // Every answer a test got, by view.
+    let mut got: Vec<Vec<(usize, Answer)>> = answers.chunks(first.len()).map(|a| first.iter().copied().zip(a.iter().copied()).collect()).collect();
+    if body_gated && usage.failures.is_empty() {
+        let pass: Vec<usize> = (0..judged.len()).filter(|&k| matches!(got[k][0].1, Answer::Noul(n) if n >= j.body_gate)).collect();
+        let questions: Vec<Value> = pass
+            .iter()
+            .map(|&k| decider::body_question(j.wording, &ws.packages[candidates[judged[k]].pkg].name, &candidates[judged[k]].test, j.max_test_chars))
+            .collect();
+        if !questions.is_empty() {
+            let (answers, more) = client.judge(&state, &questions, j.batch, j.concurrency);
+            usage.asked += more.asked;
+            usage.wall_ms += more.wall_ms;
+            usage.add(more);
+            for (&k, a) in pass.iter().zip(answers) {
+                got[k].push((1, a));
             }
         }
-        // Judged only when every view answered: a test scored on one view of two (the other
+    }
+    for (&i, answers) in judged.iter().zip(&got) {
+        let c = &mut candidates[i];
+        for &(v, a) in answers {
+            if let Answer::Noul(n) = a {
+                c.nouls[v] = Some(n);
+            }
+        }
+        // Judged only when every view asked answered: a test scored on one view of two (the other
         // uncached offline, or failed) would rank on half its evidence, so it stays unjudged
-        // (selected) instead.
-        c.judge = if answers.iter().all(|a| matches!(a, Answer::Noul(_))) {
+        // (selected) instead. A body question the gate skipped is not missing.
+        c.judge = if answers.iter().all(|(_, a)| matches!(a, Answer::Noul(_))) {
             Judge::Judged
-        } else if answers.contains(&Answer::Failed) {
+        } else if answers.iter().any(|(_, a)| *a == Answer::Failed) {
             Judge::Failed
         } else {
             Judge::Uncached

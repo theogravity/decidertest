@@ -238,3 +238,25 @@ fn offline_with_one_view_cached_selects_the_test_unjudged() {
     assert_eq!(picks.len(), 3, "{picks:?}");
     assert!(picks.iter().all(|(_, why)| why == &["uncached"]), "{picks:?}");
 }
+
+#[test]
+fn a_body_gate_asks_the_body_only_after_a_high_enough_names_answer() {
+    for (noul, asked, requests) in [(0.01, 3, 1), (0.99, 6, 2)] {
+        let dir = repo();
+        let gate = std::env::temp_dir().join(format!("{}-gate.toml", dir.file_name().unwrap().to_string_lossy()));
+        std::fs::write(&gate, "[select]\ngroup_threshold = 0.0\n\n[decider]\nbody_gate = 0.05\n").unwrap();
+        let (url, count) = fake_api(200, noul);
+        let report = select_with(&dir, &[("PERPLEXITY_API_KEY", "fake"), ("DECIDERTEST_BASE_URL", &url)], &["--config", gate.to_str().unwrap()]);
+        let judge = report["decider"]["stages"].as_array().unwrap().iter().find(|s| s["stage"] == "judge").unwrap().clone();
+        assert_eq!((judge["asked"].as_u64(), judge["requests"].as_u64()), (Some(asked), Some(requests)), "{noul}: {judge}");
+        assert_eq!(report["decider"]["total"]["requests"].as_u64(), Some(*count.lock().unwrap() as u64));
+        for c in report["candidates"].as_array().unwrap() {
+            assert_eq!(c["nouls"]["names"], noul, "{c}");
+            assert_eq!(c["nouls"]["body"].is_null(), noul < 0.05, "{c}");
+            // A body question the gate skipped leaves the test judged, not unjudged.
+            assert!(c["score"].is_number(), "{c}");
+        }
+        let picks = selected(&report).len();
+        assert!(if noul < 0.05 { picks <= 1 } else { picks == 3 }, "only the 25% top-n cap below the threshold: {:?}", selected(&report));
+    }
+}
