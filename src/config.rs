@@ -297,7 +297,7 @@ impl Default for Decider {
             key_env: strings(&[DEFAULT_KEY_ENV]),
             key_file: "~/.config/decidertest/api_key".into(),
             views: strings(&VIEWS),
-            batch: 100,
+            batch: 400,
             concurrency: 8,
             requests_per_second: 5,
             max_questions: 12000,
@@ -696,7 +696,7 @@ pub const TEMPLATE: &str = r#"# decidertest.toml — settings for `cargo decider
 # requests go to https://api.perplexity.ai/v1/decisions (env DECIDERTEST_BASE_URL overrides, https only),
 # and the key comes from env PERPLEXITY_API_KEY, else the file ~/.config/decidertest/api_key.
 # views = ["names", "body"]                     # judging views: names (test identity) and/or body (test source)
-# batch = 100                                   # questions per API request (the diff is billed once per request)
+# batch = 400                                   # questions per API request (the diff is billed once per request)
 # concurrency = 8                               # API requests in flight at once (starts are still paced by requests_per_second)
 # requests_per_second = 5                       # request starts per second (the API allows 10 per organization)
 # max_questions = 12000                         # cap on Decider questions per run (2 per judged test); tests past it are selected unjudged
