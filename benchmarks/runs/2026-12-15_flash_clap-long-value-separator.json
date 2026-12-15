@@ -1,0 +1,949 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "note": "token-use experiments",
+ "decidertest_version": "0.2.0",
+ "config": "flash",
+ "settings": {
+  "decider.model": "pplx-decider-flash-v1.3"
+ },
+ "model": "pplx-decider-flash-v1.3",
+ "case": "clap-long-value-separator",
+ "repo": "clap",
+ "kind": "planted",
+ "ref": "275db34e",
+ "tests_in_reach": 1607,
+ "must_run": 6,
+ "questions": 811,
+ "requests": 3,
+ "splits": 0,
+ "rate_limited": 0,
+ "input_tokens": 178992,
+ "cost_usd": 0.00179,
+ "decider_s": 1.9,
+ "wall_s": 2.1,
+ "decider_error": null,
+ "selected": 53,
+ "selected_tests": [
+  "clap delimiters::opt_eq_mult_def_delim",
+  "clap delimiters::opt_eq_no_delim",
+  "clap delimiters::opt_s_eq_no_delim",
+  "clap env::env",
+  "clap opts::default_values_user_value",
+  "clap opts::infer_long_arg_pass",
+  "clap opts::issue_1105_empty_value_long_equals",
+  "clap opts::issue_1105_empty_value_long_explicit",
+  "clap opts::long_eq_val_starts_with_eq",
+  "clap opts::multiple_vals_pos_arg_equals",
+  "clap opts::opts_using_long_equals",
+  "clap opts::opts_using_mixed2",
+  "clap opts::short_eq_val_starts_with_eq",
+  "clap opts::short_non_ascii_no_space",
+  "clap posix_compatible::incremental_override",
+  "clap posix_compatible::option_overrides_itself",
+  "clap posix_compatible::posix_compatible_flags_long",
+  "clap posix_compatible::posix_compatible_opts_long",
+  "clap posix_compatible::posix_compatible_opts_long_equals",
+  "clap posix_compatible::posix_compatible_opts_long_equals_rev",
+  "clap posix_compatible::posix_compatible_opts_long_rev",
+  "clap posix_compatible::posix_compatible_opts_short_rev",
+  "clap type_alias_regressions::type_alias_regressions",
+  "clap_complete bash::complete_dynamic_empty_option_value",
+  "clap_complete bash::complete_dynamic_env_option_value",
+  "clap_complete elvish::complete",
+  "clap_complete elvish::complete_dynamic_empty_option_value",
+  "clap_complete elvish::complete_dynamic_env_option_value",
+  "clap_complete engine::suggest_delimiter_values",
+  "clap_complete engine::suggest_hidden_long_flags",
+  "clap_complete engine::suggest_subcommand_positional_after_escape",
+  "clap_complete fish::complete_dynamic_empty_option_value",
+  "clap_complete fish::complete_dynamic_env_option_value",
+  "clap_complete zsh::complete_dynamic_empty_option_value",
+  "clap_complete zsh::complete_dynamic_env_option_value",
+  "clap_lex lexer::insert",
+  "clap_lex lexer::zero_copy_parsing",
+  "clap_lex parsed::is_negative_number",
+  "clap_lex parsed::is_not_escape",
+  "clap_lex parsed::is_not_number",
+  "clap_lex parsed::is_not_stdio",
+  "clap_lex parsed::is_positive_number",
+  "clap_lex parsed::is_stdio",
+  "clap_lex parsed::to_long_no_escape",
+  "clap_lex parsed::to_long_no_value",
+  "clap_lex parsed::to_long_stdio",
+  "clap_lex parsed::to_long_with_empty_value",
+  "clap_lex parsed::to_long_with_value",
+  "clap_lex parsed::to_short_long",
+  "clap_lex parsed::to_short_stdio",
+  "clap_lex shorts::next_flag",
+  "clap_lex shorts::next_flag_with_value",
+  "clap_lex shorts::next_value_os"
+ ],
+ "failing": 67,
+ "caught": [
+  "clap delimiters::opt_eq_mult_def_delim",
+  "clap delimiters::opt_eq_no_delim",
+  "clap opts::infer_long_arg_pass",
+  "clap opts::issue_1105_empty_value_long_equals",
+  "clap opts::long_eq_val_starts_with_eq",
+  "clap opts::opts_using_long_equals",
+  "clap opts::opts_using_mixed2",
+  "clap posix_compatible::incremental_override",
+  "clap posix_compatible::option_overrides_itself",
+  "clap posix_compatible::posix_compatible_opts_long_equals",
+  "clap posix_compatible::posix_compatible_opts_long_equals_rev",
+  "clap type_alias_regressions::type_alias_regressions",
+  "clap_complete|clap_lex|clap_mangen parsed::to_long_with_empty_value",
+  "clap_complete|clap_lex|clap_mangen parsed::to_long_with_value"
+ ],
+ "missed": [
+  {
+   "test": "clap app_settings::aaos_option_use_delim_false",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_mult_req_delims",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_w_other_overrides",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_w_other_overrides_2",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_w_other_overrides_rev",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_w_other_overrides_rev_2",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_w_override_as_conflict_1",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap app_settings::aaos_opts_w_override_as_conflict_2",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap arg_matches::ids",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap arg_matches::ids_ignore_overridden",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap arg_matches::ids_ignore_unused",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap default_missing_vals::default_missing_value_flag_value",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap default_missing_vals::opt_present_with_empty_value",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap default_missing_vals::opt_present_with_value",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap default_vals::default_ifs_arg_present_order",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap default_vals::default_values_ifs_arg_present_order",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap default_vals::issue_1050_num_vals_and_defaults",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap empty_values::empty_values_with_equals",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap empty_values::no_empty_values_with_equals",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap flags::flag_using_long_with_literals",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap flags::unexpected_value_error",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap groups::custom_group_id",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap groups::optional_flatten",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap groups::required_group",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap issues::issue_151_groups_within_subcommands",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap multiple_values::different_sep",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap multiple_values::no_sep",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap multiple_values::req_delimiter_complex",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap multiple_values::req_delimiter_long_with_equal",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap multiple_values::sep_long_equals",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap non_literal_attributes::test_bool",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap occurrences::grouped_value_long_flag_delimiter",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap opts::did_you_mean",
+   "why": "not selected",
+   "score": 0.2394919242830775,
+   "nouls": {
+    "body": 0.2394919242830775,
+    "names": 0.0473435218473353
+   },
+   "ranks": {
+    "body": 38,
+    "names": 288
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap opts::require_equals_empty_vals_pass",
+   "why": "not selected",
+   "score": 0.10826074672474066,
+   "nouls": {
+    "body": 0.10826074672474066,
+    "names": 0.10019018612673258
+   },
+   "ranks": {
+    "body": 140,
+    "names": 175
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap opts::require_equals_no_empty_values_fail",
+   "why": "not selected",
+   "score": 0.12591562722990268,
+   "nouls": {
+    "body": 0.12591562722990268,
+    "names": 0.11207734031726108
+   },
+   "ranks": {
+    "body": 132,
+    "names": 157
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap opts::require_equals_pass",
+   "why": "not selected",
+   "score": 0.10563829618484924,
+   "nouls": {
+    "body": 0.10563829618484924,
+    "names": 0.10446411819784931
+   },
+   "ranks": {
+    "body": 141,
+    "names": 169
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap propagate_globals::global_arg_used_inner",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap propagate_globals::global_arg_used_outer",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap propagate_globals::global_arg_used_top_level",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap require::require_eq_filtered_group",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap require::requires_if_present_mult",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap require::requires_if_present_mult_pass",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap require::requires_if_present_val",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap tests::long_flag_long_opt_eq_pos",
+   "why": "not selected",
+   "score": 0.19329455843778148,
+   "nouls": {
+    "body": 0.19329455843778148,
+    "names": 0.13778005156763165
+   },
+   "ranks": {
+    "body": 103,
+    "names": 126
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap tests::long_opt_eq_x2_pos",
+   "why": "not selected",
+   "score": 0.23816254654143668,
+   "nouls": {
+    "body": 0.23816254654143668,
+    "names": 0.13627757903151547
+   },
+   "ranks": {
+    "body": 40,
+    "names": 128
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap tests::sc_long_flag_long_opt_eq_pos",
+   "why": "not selected",
+   "score": 0.18178292443636657,
+   "nouls": {
+    "body": 0.18178292443636657,
+    "names": 0.12512268459852763
+   },
+   "ranks": {
+    "body": 106,
+    "names": 141
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap tests::sc_long_flag_x2_long_opt_eq_pos",
+   "why": "not selected",
+   "score": 0.17894593910137985,
+   "nouls": {
+    "body": 0.17894593910137985,
+    "names": 0.1360707165194529
+   },
+   "ranks": {
+    "body": 108,
+    "names": 129
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap tests::sc_short_flag_long_opt_eq_pos",
+   "why": "not selected",
+   "score": 0.18016934079666055,
+   "nouls": {
+    "body": 0.18016934079666055,
+    "names": 0.13102819444627842
+   },
+   "ranks": {
+    "body": 107,
+    "names": 134
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap tests::sc_short_flag_x2_comb_long_opt_eq_pos",
+   "why": "not selected",
+   "score": 0.1689948550063548,
+   "nouls": {
+    "body": 0.1689948550063548,
+    "names": 0.1374053660772433
+   },
+   "ranks": {
+    "body": 113,
+    "names": 127
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap tests::sc_short_flag_x2_long_opt_eq_pos",
+   "why": "not selected",
+   "score": 0.22524215567482797,
+   "nouls": {
+    "body": 0.22524215567482797,
+    "names": 0.13133971352142107
+   },
+   "ranks": {
+    "body": 55,
+    "names": 132
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "clap utf8::invalid_utf8_option_long_equals",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap utf8::invalid_utf8_strict_option_long_equals",
+   "why": "not selected",
+   "score": null,
+   "nouls": {
+    "body": null,
+    "names": null
+   },
+   "ranks": {
+    "body": null,
+    "names": null
+   },
+   "reasons": [
+    "screened-out"
+   ]
+  },
+  {
+   "test": "clap|clap_complete example_tests",
+   "why": "not selected",
+   "score": 0.12473630585236652,
+   "nouls": {
+    "body": 0.027011882680715017,
+    "names": 0.12473630585236652
+   },
+   "ranks": {
+    "body": 268,
+    "names": 143
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  }
+ ]
+}

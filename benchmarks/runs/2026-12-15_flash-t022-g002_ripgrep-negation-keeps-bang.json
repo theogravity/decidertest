@@ -1,0 +1,275 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "note": "token-use experiments",
+ "decidertest_version": "0.2.0",
+ "config": "flash-t022-g002",
+ "settings": {
+  "select.threshold": 0.22,
+  "select.group_threshold": 0.02,
+  "decider.model": "pplx-decider-flash-v1.3"
+ },
+ "model": "pplx-decider-flash-v1.3",
+ "case": "ripgrep-negation-keeps-bang",
+ "repo": "ripgrep",
+ "kind": "planted",
+ "ref": "3e85c6c",
+ "tests_in_reach": 252,
+ "must_run": 5,
+ "questions": 473,
+ "requests": 3,
+ "splits": 0,
+ "rate_limited": 0,
+ "input_tokens": 111911,
+ "cost_usd": 0.001119,
+ "decider_s": 1.5,
+ "wall_s": 1.6,
+ "decider_error": null,
+ "selected": 53,
+ "selected_tests": [
+  "ignore ::gitignore_skip_bom",
+  "ignore ::test_dirs_in_deep",
+  "ignore ::test_dirs_in_root",
+  "ignore ::test_files_in_deep",
+  "ignore ::test_files_in_root",
+  "ignore ::test_path_should_be_under_root",
+  "ignore dir::tests::custom_ignore",
+  "ignore dir::tests::errored_partial_and_ignore",
+  "ignore dir::tests::exclude_lowest",
+  "ignore dir::tests::explicit_ignore",
+  "ignore dir::tests::git_exclude",
+  "ignore dir::tests::gitignore",
+  "ignore dir::tests::gitignore_allowed_no_git",
+  "ignore dir::tests::gitignore_no_git",
+  "ignore dir::tests::gitignore_with_jj",
+  "ignore dir::tests::ignore",
+  "ignore dir::tests::ignore_over_gitignore",
+  "ignore gitignore::tests::case_insensitive",
+  "ignore gitignore::tests::invalid_utf8_preserves_later_patterns",
+  "ignore gitignore::tests::parse_excludes_file1",
+  "ignore gitignore::tests::parse_excludes_file2",
+  "ignore gitignore::tests::parse_excludes_file3",
+  "ignore gitignore::tests::parse_excludes_file4",
+  "ignore gitignore::tests::parse_excludes_file5",
+  "ignore gitignore::tests::parse_excludes_file6",
+  "ignore gitignore::tests::regression_106",
+  "ignore gitignore::tests::root_directory",
+  "ignore gitignore::tests::test_issue_2745",
+  "ignore gitignore::tests::trailing_escaped_space",
+  "ignore gitignore::tests::trailing_spaces_after_escaped_space",
+  "ignore gitignore::tests::trailing_unescaped_spaces",
+  "ignore incremental::tests::descendants_of_hidden_directories_are_ignored",
+  "ignore incremental::tests::file_types_are_applied",
+  "ignore incremental::tests::gitignore_whitelist_overrides_hidden_filter",
+  "ignore incremental::tests::glob_overrides_apply_to_ancestors",
+  "ignore incremental::tests::glob_overrides_are_applied",
+  "ignore incremental::tests::ignored_ancestor_wins",
+  "ignore incremental::tests::nested_parent_gitignores",
+  "ignore incremental::tests::whitelisted_hidden_directory_allows_descendants",
+  "ignore overrides::tests::absolute_path",
+  "ignore overrides::tests::allow_directories",
+  "ignore overrides::tests::case_insensitive",
+  "ignore overrides::tests::default_case_sensitive",
+  "ignore overrides::tests::empty",
+  "ignore overrides::tests::gitignore",
+  "ignore overrides::tests::only_ignores",
+  "ignore overrides::tests::precedence",
+  "ignore overrides::tests::root_directory",
+  "ignore overrides::tests::simple",
+  "ignore walk::tests::gitignore",
+  "ripgrep ::test_glob",
+  "ripgrep ::test_glob_not",
+  "ripgrep ::test_ignore_file"
+ ],
+ "failing": 39,
+ "caught": [
+  "ignore dir::tests::custom_ignore",
+  "ignore dir::tests::errored_partial_and_ignore",
+  "ignore dir::tests::exclude_lowest",
+  "ignore dir::tests::explicit_ignore",
+  "ignore dir::tests::git_exclude",
+  "ignore dir::tests::gitignore",
+  "ignore dir::tests::gitignore_allowed_no_git",
+  "ignore dir::tests::gitignore_with_jj",
+  "ignore dir::tests::ignore",
+  "ignore dir::tests::ignore_over_gitignore",
+  "ignore incremental::tests::gitignore_whitelist_overrides_hidden_filter",
+  "ignore incremental::tests::glob_overrides_apply_to_ancestors",
+  "ignore incremental::tests::nested_parent_gitignores",
+  "ignore incremental::tests::whitelisted_hidden_directory_allows_descendants",
+  "ignore overrides::tests::only_ignores",
+  "ignore overrides::tests::precedence",
+  "ignore overrides::tests::root_directory",
+  "ignore overrides::tests::simple"
+ ],
+ "missed": [
+  {
+   "test": "grep-matcher|ripgrep feature::f45_precedence_internal",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep feature::f45_precedence_with_others",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_negate",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_not",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_not_long",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r1764_glob_matches_cwd",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r2990_trip_over_trailing_dot",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r3173_hidden_whitelist_only_dot",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r405",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r67",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r829_2731",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r90",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore dir::tests::absolute_parent_rules_through_empty_directories",
+   "why": "not selected",
+   "score": 0.20316971709937243,
+   "nouls": {
+    "body": 0.20316971709937243,
+    "names": 0.057132551618494606
+   },
+   "ranks": {
+    "body": 41,
+    "names": 69
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore dir::tests::custom_ignore_over_ignore",
+   "why": "not selected",
+   "score": 0.0747990769547429,
+   "nouls": {
+    "body": 0.0656908860712456,
+    "names": 0.0747990769547429
+   },
+   "ranks": {
+    "body": 57,
+    "names": 65
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore dir::tests::custom_ignore_precedence",
+   "why": "not selected",
+   "score": 0.06576262456276882,
+   "nouls": {
+    "body": 0.045010571147140584,
+    "names": 0.06576262456276882
+   },
+   "ranks": {
+    "body": 64,
+    "names": 67
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore gitignore::tests::ignot16",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ignot6",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore incremental::tests::compiled_matchers_are_reused",
+   "why": "not selected",
+   "score": 0.04826588506076082,
+   "nouls": {
+    "body": 0.04826588506076082,
+    "names": 0.04401961303084292
+   },
+   "ranks": {
+    "body": 61,
+    "names": 84
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore incremental::tests::compiled_multi_child_matchers_are_not_reused",
+   "why": "not selected",
+   "score": 0.0314837024641967,
+   "nouls": {
+    "body": 0.0314837024641967,
+    "names": 0.026886566973752357
+   },
+   "ranks": {
+    "body": 69,
+    "names": 102
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore incremental::tests::empty_directories_preserve_repository_boundaries",
+   "why": "not selected",
+   "score": 0.2100238900827859,
+   "nouls": {
+    "body": 0.2100238900827859,
+    "names": 0.02418123346079126
+   },
+   "ranks": {
+    "body": 37,
+    "names": 107
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore incremental::tests::parent_ignore_and_custom_ignore",
+   "why": "not selected",
+   "score": 0.13822203686820003,
+   "nouls": {
+    "body": 0.13822203686820003,
+    "names": 0.10958046247210391
+   },
+   "ranks": {
+    "body": 43,
+    "names": 51
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  }
+ ]
+}

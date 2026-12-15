@@ -1,0 +1,52 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "note": "token-use experiments",
+ "decidertest_version": "0.2.0",
+ "config": "flash",
+ "settings": {
+  "decider.model": "pplx-decider-flash-v1.3"
+ },
+ "model": "pplx-decider-flash-v1.3",
+ "case": "clap-number-two-dots",
+ "repo": "clap",
+ "kind": "planted",
+ "ref": "275db34e",
+ "tests_in_reach": 1607,
+ "must_run": 0,
+ "questions": 200,
+ "requests": 2,
+ "splits": 0,
+ "rate_limited": 0,
+ "input_tokens": 46841,
+ "cost_usd": 0.000468,
+ "decider_s": 0.9,
+ "wall_s": 1.0,
+ "decider_error": null,
+ "selected": 18,
+ "selected_tests": [
+  "clap ::example_tests",
+  "clap ::ui",
+  "clap ::ui_tests",
+  "clap type_alias_regressions::type_alias_regressions",
+  "clap_builder builder::value_parser::test::ensure_typed_applies_to_parse",
+  "clap_complete ::example_tests",
+  "clap_lex lexer::insert",
+  "clap_lex lexer::zero_copy_parsing",
+  "clap_lex parsed::is_negative_number",
+  "clap_lex parsed::is_not_escape",
+  "clap_lex parsed::is_not_number",
+  "clap_lex parsed::is_not_stdio",
+  "clap_lex parsed::is_positive_number",
+  "clap_lex parsed::is_stdio",
+  "clap_lex parsed::to_long_with_value",
+  "clap_lex shorts::is_negative_number",
+  "clap_lex shorts::is_not_negaitve_number",
+  "clap_lex shorts::is_partial_not_empty"
+ ],
+ "failing": 1,
+ "caught": [
+  "clap_complete|clap_lex|clap_mangen parsed::is_not_number"
+ ],
+ "missed": []
+}

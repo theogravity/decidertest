@@ -1,0 +1,378 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "note": "token-use experiments",
+ "decidertest_version": "0.2.0",
+ "config": "batch-800",
+ "settings": {
+  "decider.batch": 800
+ },
+ "model": "pplx-decider-v1.3",
+ "case": "ripgrep-ext-without-dot",
+ "repo": "ripgrep",
+ "kind": "planted",
+ "ref": "3e85c6c",
+ "tests_in_reach": 304,
+ "must_run": 0,
+ "questions": 549,
+ "requests": 2,
+ "splits": 0,
+ "rate_limited": 0,
+ "input_tokens": 128832,
+ "cost_usd": 0.002577,
+ "decider_s": 3.0,
+ "wall_s": 3.1,
+ "decider_error": null,
+ "selected": 76,
+ "selected_tests": [
+  "globset serde_impl::tests::glob_set_deserialize",
+  "globset tests::basename_literal_length_filter",
+  "globset tests::basename_regex_parent_component",
+  "globset tests::basename_regex_with_path_rules",
+  "globset tests::matches_all_basename_literals",
+  "globset tests::matches_all_extensions",
+  "globset tests::matches_all_regex",
+  "globset tests::matches_all_required_extensions",
+  "globset tests::matches_all_suffix",
+  "globset tests::set_works",
+  "grep-cli decompress::tests::ignores_unassociated_extensions",
+  "grep-cli decompress::tests::last_matching_command_takes_precedence",
+  "grep-cli decompress::tests::matches_associated_extensions",
+  "grep-cli decompress::tests::matching_uses_full_extension_not_substring",
+  "grep-cli pattern::tests::os",
+  "ignore ::test_dirs_in_deep",
+  "ignore ::test_dirs_in_root",
+  "ignore ::test_files_in_deep",
+  "ignore ::test_files_in_root",
+  "ignore dir::tests::absolute_parent",
+  "ignore dir::tests::absolute_parent_anchored",
+  "ignore dir::tests::absolute_parent_matchers_are_cached_across_roots",
+  "ignore dir::tests::absolute_parent_repository_without_rules",
+  "ignore dir::tests::exclude_lowest",
+  "ignore dir::tests::explicit_ignore",
+  "ignore dir::tests::git_exclude",
+  "ignore dir::tests::git_info_exclude_in_linked_worktree",
+  "ignore dir::tests::gitignore",
+  "ignore dir::tests::gitignore_allowed_no_git",
+  "ignore dir::tests::gitignore_no_git",
+  "ignore dir::tests::gitignore_with_jj",
+  "ignore dir::tests::ignore",
+  "ignore dir::tests::ignore_over_gitignore",
+  "ignore dir::tests::multi_root_custom_ignore_order_independent",
+  "ignore gitignore::tests::case_insensitive",
+  "ignore gitignore::tests::parse_excludes_file1",
+  "ignore gitignore::tests::parse_excludes_file2",
+  "ignore gitignore::tests::parse_excludes_file3",
+  "ignore gitignore::tests::parse_excludes_file4",
+  "ignore gitignore::tests::parse_excludes_file5",
+  "ignore gitignore::tests::parse_excludes_file6",
+  "ignore gitignore::tests::regression_106",
+  "ignore gitignore::tests::root_directory",
+  "ignore gitignore::tests::test_issue_2745",
+  "ignore incremental::tests::cached_allowed_parent_matches_children",
+  "ignore incremental::tests::cached_parent_matcher_is_used_for_directory",
+  "ignore incremental::tests::compiled_matchers_are_reused",
+  "ignore incremental::tests::compiled_multi_child_matchers_are_not_reused",
+  "ignore incremental::tests::compiled_multi_matchers_are_reused",
+  "ignore incremental::tests::file_types_are_applied",
+  "ignore incremental::tests::gitignore_whitelist_overrides_hidden_filter",
+  "ignore incremental::tests::glob_overrides_apply_to_ancestors",
+  "ignore incremental::tests::glob_overrides_are_applied",
+  "ignore incremental::tests::multiple_roots_keep_their_own_context",
+  "ignore incremental::tests::nested_parent_gitignores",
+  "ignore incremental::tests::parent_ignore_and_custom_ignore",
+  "ignore incremental::tests::whitelisted_hidden_directory_allows_descendants",
+  "ignore overrides::tests::absolute_path",
+  "ignore overrides::tests::allow_directories",
+  "ignore overrides::tests::case_insensitive",
+  "ignore overrides::tests::default_case_sensitive",
+  "ignore overrides::tests::gitignore",
+  "ignore overrides::tests::only_ignores",
+  "ignore overrides::tests::precedence",
+  "ignore overrides::tests::root_directory",
+  "ignore overrides::tests::simple",
+  "ignore walk::tests::custom_ignore",
+  "ignore walk::tests::custom_ignore_exclusive_use",
+  "ignore walk::tests::explicit_ignore",
+  "ignore walk::tests::explicit_ignore_exclusive_use",
+  "ignore walk::tests::filter",
+  "ignore walk::tests::gitignore",
+  "ignore walk::tests::gitignore_parent",
+  "ignore walk::tests::hidden_with_trailing_dot",
+  "ripgrep ::test_iglob",
+  "ripgrep ::test_ignore_file_case_insensitive"
+ ],
+ "failing": 79,
+ "caught": [
+  "globset tests::matches_all_extensions",
+  "globset tests::matches_all_required_extensions",
+  "globset tests::matches_all_suffix",
+  "globset tests::set_works",
+  "grep-cli decompress::tests::last_matching_command_takes_precedence",
+  "grep-cli decompress::tests::matches_associated_extensions",
+  "ignore dir::tests::multi_root_custom_ignore_order_independent",
+  "ignore incremental::tests::compiled_matchers_are_reused",
+  "ignore incremental::tests::compiled_multi_child_matchers_are_not_reused",
+  "ignore incremental::tests::compiled_multi_matchers_are_reused",
+  "ignore incremental::tests::file_types_are_applied",
+  "ignore incremental::tests::multiple_roots_keep_their_own_context",
+  "ignore incremental::tests::nested_parent_gitignores",
+  "ignore incremental::tests::parent_ignore_and_custom_ignore",
+  "ignore overrides::tests::allow_directories",
+  "ignore overrides::tests::default_case_sensitive",
+  "ignore overrides::tests::gitignore",
+  "ignore overrides::tests::only_ignores",
+  "ignore overrides::tests::precedence",
+  "ignore overrides::tests::simple"
+ ],
+ "missed": [
+  {
+   "test": "globset glob::tests::match9",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec1",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec10",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec11",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec12",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec2",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec26",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec3",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec4",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::matchrec9",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::posix_file1",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::posix_file2",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset glob::tests::posix_file4",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset pathutil::tests::ext1",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset pathutil::tests::ext2",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "globset pathutil::tests::ext3",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep feature::f45_precedence_internal",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep feature::f45_precedence_with_others",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::compressed_brotli",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::compressed_failing_gzip",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::compressed_lzma",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::file_type_add",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::file_type_add_compose",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::file_types",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::file_types_all",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::file_types_negate",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::file_types_negate_all",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_case_sensitive",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_negate",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_not",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_not_long",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::glob_not_negated",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::ignore_rgignore_multi_root_order",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep misc::preprocessing_glob",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r206",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r483_matching_no_stdout",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "grep-matcher|ripgrep regression::r829_2778",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::cs1",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig2",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig3",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig4",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig42",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig5",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig6",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig7",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig_bare_negation_cancels_ignore",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore gitignore::tests::ig_ignore_after_bare_negation",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore incremental::tests::partial_errors_keep_valid_rules",
+   "why": "not selected",
+   "score": 0.23562259676434305,
+   "nouls": {
+    "body": 0.23562259676434305,
+    "names": 0.06783497797460587
+   },
+   "ranks": {
+    "body": 64,
+    "names": 121
+   },
+   "reasons": [
+    "below-cut"
+   ]
+  },
+  {
+   "test": "ignore types::tests::match1",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match10",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match11",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match2",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match3",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match4",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match8",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::match9",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::matchnot2",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  },
+  {
+   "test": "ignore types::tests::matchnot3",
+   "why": "not a candidate (out of reach, or invisible to the syn scan)"
+  }
+ ]
+}

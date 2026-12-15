@@ -184,11 +184,16 @@ Each layer records its verdict per candidate; `explain` and the JSON report show
 The Decisions API call: `POST {decider.base_url}/decisions` with exactly `model`, `state` (the change:
 changed packages, changed items, the diff) and `questions` (named `q0`, `q1`, …, each
 `{"type": "noul", "instructions": {...}, "criteria": {"true": ..., "false": ...}}`). A 429 waits
-`Retry-After` (up to the deadline; every worker holds back, not only the one that got it) and retries; 500, 502, 503 and 504 back off and retry (up to 4 tries); 400, 401, 403 and
+`Retry-After` (up to the deadline; every worker holds back, not only the one that got it) and retries; 500, 502, 503 and 504 back off and retry (up to 4 tries; a 504 on a batch of more than
+`decider.split_above` questions splits it instead, see below); 400, 401, 403 and
 404 are never retried; a non-200 body is quoted only when it is JSON (a 504 may be HTML). `decider.max_state_chars` bounds the whole state (changed symbols take at most a quarter, the diff the
 rest, each list ending in `… and N more` when cut) and `max_group_chars` bounds a group question's test
 names and context, so state plus one question stays under the 256K-token context; a 400 saying it did
-not fails with a hint to lower them. A 413 (body over 32 MiB) splits the batch.
+not fails with a hint to lower them. A 413 (body over 32 MiB) splits the batch, and so does a 504,
+or a request running past `decider.request_timeout_secs` (25 s), on a batch of more than
+`decider.split_above` questions (16): the two halves are asked again, one after the other, rather
+than the run falling back to every reached test. The report's `rate_limited` counts the 429s each
+stage got.
 
 If Decider fails (any HTTP error after retries, timeout, connection error, an answer missing a
 question, of the wrong type or outside 0..1), `select.on_decider_error` decides: `reach` (default:
@@ -214,6 +219,14 @@ Defaults:
 - `select.group_threshold = 0.1` (unchanged from jevtest).
 - `decider.concurrency = 8`, `decider.max_questions = 12000`, so a reach of several thousand tests is
   judged in full within the 60 s budget instead of leaving tests unjudged (and selected).
+
+- `decider.batch = 400`, `wording = "full"`, `body_gate = 0`, `model = "pplx-decider-v1.3"`: measured
+  in [benchmarks/](../benchmarks/README.md) on public workspaces. 400 per request sends a third as many
+  requests as 0.1.0's 100 and bills the change less often, with the same failing tests caught.
+  `compact` wording sent 52% fewer tokens but caught 116 instead of 121 failing tests; `body_gate`
+  0.02 sent 6% fewer and caught the same, but changes selections and runs its two passes in turn;
+  `pplx-decider-flash-v1.3` costs half per token but caught 44 of 123 at these thresholds, and 81
+  with them lowered to 0.22 and 0.02.
 
 Tests whose link to the change is through data rather than code (recorded fixtures, replay files)
 can score near 0 at any threshold that keeps the selection smaller than the reach. Use `[[rule]]`s
@@ -383,14 +396,18 @@ full = true
 | `key_env` | `["PERPLEXITY_API_KEY"]` | Not settable in a config file |
 | `key_file` | `"~/.config/decidertest/api_key"` | Not settable in a config file |
 | `views` | `["names", "body"]` | Stage-2 views |
-| `batch` | `100` | Questions per request (the state is billed once per request) |
-| `concurrency` | `8` | Requests in flight at once (a 413 split can briefly add more; starts stay paced) |
+| `wording` | `"full"` | `full`: every question carries the question sentence and yes/no criteria (0.1.0's wording). `compact`: said once per request in `state` (as `task`), and each question only names its test; fewer tokens, weaker ranking (see [benchmarks](../benchmarks/README.md)) |
+| `body_gate` | `0.0` | Above 0: ask every test's `names` question first, then the `body` question only of tests whose names answer reaches this (needs both views). Fewer tokens, some selection loss (see [benchmarks](../benchmarks/README.md)) |
+| `batch` | `400` | Questions per request (the state is billed once per request) |
+| `concurrency` | `8` | Requests in flight at once (a split asks its halves one after the other, so it adds none; starts stay paced) |
 | `requests_per_second` | `5` | Request starts per second, 1 to 10 (the API allows 10 per second per organization, shared by every client) |
 | `max_questions` | `12000` | Upper bound on questions per run; tests past it are selected unjudged |
 | `max_state_chars` | `24000` | Size of the state sent per request: changed symbols (at most a quarter) plus the diff (at most 200,000) |
 | `max_test_chars` | `800` | Test source per `body` question (at most 50,000) |
 | `max_group_chars` | `600` | Group context, and separately the group's test names, per screening question (at most 50,000) |
 | `timeout_secs` | `60` | Decider time budget; every request of a run, retries included, ends within it |
+| `request_timeout_secs` | `25` | Own time limit of a request of more than `split_above` questions, when the budget left is longer; past it the batch is split |
+| `split_above` | `16` | A batch of more questions that gets a 504 or runs past `request_timeout_secs` is asked again as two halves, recursively, instead of failing the run |
 | `cache_dir` | `"~/.cache/decidertest"` | Answer cache. Each answer is keyed on its own by sha256 of the endpoint, the model, the change state (diff, changed packages and items) and the question; the answers to one change state share one append-only `.answers` file, one `<key> <answer> ok` line each (a line cut short is ignored). Editing a `[[rule]]` or a threshold re-asks nothing already answered for the same change. Also holds `literals-v1/`, the per-blob string-literal index of `paths.outside = "referenced"` (`cache clear` removes it too) |
 
 ### `[changes]`
@@ -507,9 +524,15 @@ cargo decidertest run --profile ci --branch origin/main --json decidertest-repor
   `decider.model`.
 - Each request carries the change (changed packages, changed items and the `-U5` diff, at most
   `decider.max_state_chars`) as `state`, billed once per request, and up to `decider.batch` questions.
-  A judged test costs two questions (one per view).
+  A judged test costs two questions (one per view). Each question costs about 20 tokens of overhead
+  plus its text. On the [benchmarks](../benchmarks/README.md) a selection cost $0.001 to $0.014.
 - Requests run in parallel (`decider.concurrency`), their starts paced to `decider.requests_per_second`
-  (the API allows 10 per second per organization). A 429 waits `Retry-After`; 500/502/503/504 back off.
+  (the API allows 10 per second per organization). A 429 waits `Retry-After`; 500/502/503/504 back off
+  (a 504 on a large batch splits it). The API also limits input tokens per minute per organization,
+  per model (15 M for `pplx-decider-v1.3`, 4 M for `pplx-decider-flash-v1.3` when this was written):
+  runs of a few million tokens each, started together, can be throttled with 429s. A throttled run
+  waits, and if the wait runs past `decider.timeout_secs` it fails, and `on_decider_error` (default:
+  every reached test) applies; it never selects fewer tests because of a 429.
   Every request of a run ends within `decider.timeout_secs`.
 - Answers are cached in `~/.cache/decidertest` per question, so reruns on the same change cost nothing,
   and so does re-selecting after changing `[[rule]]`s, thresholds or `top_n`. Clear with
@@ -550,4 +573,5 @@ cargo decidertest run --profile ci --branch origin/main --json decidertest-repor
   (`paths.full_run`, `paths.ignore`, `[[rule]] when`) stay relative to the git root, and
   `coverage build` still expects the workspace at the git root.
 - `select.threshold` and `group_threshold` were calibrated on `pplx-decider-v1.3`. Another model
-  (including Flash) needs its own calibration.
+  (including Flash) needs its own calibration: Flash's answers run lower, so at these thresholds it
+  screens out most groups (see the benchmarks).
