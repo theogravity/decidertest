@@ -521,6 +521,9 @@ impl Config {
         if !(0.0..1.0).contains(&j.body_gate) {
             return Err(format!("decider.body_gate = {} must be at least 0 and below 1", j.body_gate));
         }
+        if j.body_gate > 0.0 && !(j.views.iter().any(|v| v == "names") && j.views.iter().any(|v| v == "body")) {
+            return Err("decider.body_gate needs both views in decider.views (names, then body)".into());
+        }
         if j.views.is_empty() {
             return Err(format!("decider.views is empty; use any of {VIEWS:?}"));
         }
@@ -538,6 +541,7 @@ impl Config {
             ("requests_per_second", j.requests_per_second as usize),
             ("timeout_secs", j.timeout_secs as usize),
             ("request_timeout_secs", j.request_timeout_secs as usize),
+            ("split_above", j.split_above),
         ] {
             if value == 0 {
                 return Err(format!("decider.{key} must be at least 1"));
@@ -732,7 +736,7 @@ pub const TEMPLATE: &str = r#"# decidertest.toml — settings for `cargo decider
 # max_test_chars = 800                          # test source per body question, in chars
 # max_group_chars = 600                         # group description per screening question, in chars
 # timeout_secs = 60                             # every Decider request of a run, retries included, ends within this
-# request_timeout_secs = 70                     # own time limit of a request with more than split_above questions
+# request_timeout_secs = 25                     # own time limit of a request with more than split_above questions (when the budget left is longer)
 # split_above = 16                              # a larger batch that times out or gets a 504 is asked again as two halves
 # cache_dir = "~/.cache/decidertest"            # answer cache, per question, and the literal index of `paths.outside = "referenced"`; `cargo decidertest cache clear` empties both
 

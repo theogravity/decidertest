@@ -34,9 +34,10 @@ const RETRY_STATUSES: [u16; 5] = [429, 500, 502, 503, 504];
 const ATTEMPTS: u32 = 4;
 /// The longest backoff between tries (a 429's `Retry-After` is honored up to the deadline).
 const MAX_PAUSE: Duration = Duration::from_secs(20);
-/// Default `decider.request_timeout_secs`: one large request's own time limit (the API answers a
-/// request it cannot finish in about a minute with a 504); the run's deadline still caps it.
-pub const REQUEST_TIMEOUT_SECS: u64 = 70;
+/// Default `decider.request_timeout_secs`: one large request's own time limit, well inside the
+/// default 60 s run budget so the halves of a request that hangs still have time; the run's
+/// deadline still caps it. (A request of 800 questions answered in about 6 s when measured.)
+pub const REQUEST_TIMEOUT_SECS: u64 = 25;
 /// Default `decider.split_above`: a batch larger than this that times out (504, or the request
 /// limit) is split in two and each half asked again, instead of resending the same body; smaller
 /// ones retry as is.
@@ -380,19 +381,10 @@ impl Client {
                 usage.splits += 1;
                 let mid = qs.len() / 2;
                 let ((a, b), (ka, kb)) = (qs.split_at(mid), keys.split_at(mid));
-                let (mut ua, mut ub) = (Usage::default(), Usage::default());
-                let (mut nouls, rest) = std::thread::scope(|s| {
-                    let first = s.spawn(|| self.ask_split(state, a, ka, store, &mut ua));
-                    let rest = self.ask_split(state, b, kb, store, &mut ub);
-                    let first = first.join().unwrap_or_else(|_| {
-                        usage.failures.push("split worker panicked".into());
-                        vec![Answer::Failed; a.len()]
-                    });
-                    (first, rest)
-                });
-                usage.add(ua);
-                usage.add(ub);
-                nouls.extend(rest);
+                // One half after the other: a split never puts more than one request of this batch
+                // in flight, so `decider.concurrency` still bounds the requests in flight.
+                let mut nouls = self.ask_split(state, a, ka, store, usage);
+                nouls.extend(self.ask_split(state, b, kb, store, usage));
                 nouls
             }
             Batch::Uncached => {
@@ -788,6 +780,10 @@ mod tests {
                     json!({"model": req["model"], "answers": answers, "usage": {"input_tokens": 100, "output_tokens": 1}}).to_string()
                 });
                 log.lock().unwrap().push(Seen { line: line.trim_end().to_owned(), headers, body });
+                // A reply carrying `X-Stall: <ms>` is held that long, as a request that hangs.
+                if let Some((_, ms)) = reply.headers.iter().find(|(k, _)| *k == "X-Stall") {
+                    std::thread::sleep(Duration::from_millis(ms.parse().unwrap()));
+                }
                 let mut out = format!("HTTP/1.1 {} X\r\nContent-Length: {}\r\nConnection: close\r\n", reply.status, text.len());
                 for (k, v) in &reply.headers {
                     out.push_str(&format!("{k}: {v}\r\n"));
@@ -1013,6 +1009,20 @@ mod tests {
         }).collect();
         assert_eq!(sizes, [n, n / 2, n / 2]);
         assert!(!std::fs::read_dir(&dir).unwrap().any(|e| e.unwrap().path().extension().is_some_and(|x| x == "too-large")));
+    }
+
+    #[test]
+    fn a_large_request_past_its_own_time_limit_is_split_within_the_run_budget() {
+        let stall = Reply { status: 200, headers: vec![("X-Stall", "2500".into())], body: Some("{}".into()), noul: 0.0 };
+        let (url, seen) = serve(vec![stall, answers(0.1), answers(0.2)]);
+        // Only the batch of 6 gets the 1 s limit; its halves of 3 wait out the stalled reply on the run budget.
+        let c = client(&url, Some(KEY), &tmp()).with_split(1, 5);
+        let started = Instant::now();
+        let (got, usage) = c.judge(&state(), &questions(6), 6, 1);
+        assert_eq!(got, [vec![Answer::Noul(0.1); 3], vec![Answer::Noul(0.2); 3]].concat());
+        assert!(usage.failures.is_empty(), "{:?}", usage.failures);
+        assert_eq!((usage.splits, usage.requests, seen.lock().unwrap().len()), (1, 3, 3));
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 
     #[test]

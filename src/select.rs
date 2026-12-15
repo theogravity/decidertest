@@ -774,11 +774,12 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
     }
     // Per view, take the top `top_n`, but never more than `top_fraction` of the tests that view
     // ranked: a fixed 30 is a narrow cut of 1,000 judged tests and half of 60.
-    let top = |view: usize| {
-        let pool = candidates.iter().filter(|c| c.ranks[view].is_some()).count();
-        sel.top_n.min((sel.top_fraction * pool as f64).ceil() as usize)
-    };
-    let top_n = [top(0), top(1)];
+    let pool = |view: usize| candidates.iter().filter(|c| c.ranks[view].is_some()).count();
+    let top = |view: usize| sel.top_n.min((sel.top_fraction * pool(view) as f64).ceil() as usize);
+    // With `body_gate`, only tests past the gate have a body rank; the body cut is still a share of
+    // every test the names view ranked, so the gate does not also narrow the body picks.
+    let gate = cfg.decider.body_gate > 0.0;
+    let top_n = [top(0), if gate { sel.top_n.min((sel.top_fraction * pool(0) as f64).ceil() as usize) } else { top(1) }];
     let decider_off = matches!(out.decider, DeciderState::Off(_));
     for c in &mut candidates {
         if let Some(m) = c.must {
