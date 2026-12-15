@@ -629,7 +629,7 @@ pub fn run(root: &Path, cfg: &Config, mut scope: crate::changes::Scope, sw: &Swi
             Some(m) if test_mods.contains(&(owners[i].0, rel.to_owned())) => vec![m.to_owned()],
             _ => scan::module_base(rel),
         };
-        (scan::tests_in(file, path, &base, src), want_evidence.then(|| evidence::local(file)))
+        (scan::tests_in(file, path, &base, src, sel.macro_tests), want_evidence.then(|| evidence::local(file)))
     });
     // Test macros a package defines, for invocations in files other than the defining one.
     let mut package_macros: HashMap<usize, scan::TestMacros> = HashMap::new();
