@@ -8,7 +8,7 @@ repository = "https://github.com/theogravity/decidertest"
 readme = "README.md"
 keywords = ["test-selection", "nextest", "testing", "ai", "cargo-subcommand"]
 categories = ["development-tools::testing", "development-tools::cargo-plugins"]
-exclude = ["/target"]
+exclude = ["/target", "/benchmarks"]
 default-run = "cargo-decidertest"
 
 [[bin]]
