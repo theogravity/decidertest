@@ -507,6 +507,7 @@ fn usage_json(stage: &str, u: &Usage, model: &str) -> Value {
         "input_tokens": u.input_tokens,
         "output_tokens": u.output_tokens,
         "ms": u.wall_ms as u64,
+        "rate_limited": u.rate_limited,
         "est_cost_usd": u.est_cost_usd(model),
         "failures": u.failures,
     })
@@ -555,6 +556,7 @@ pub fn report(s: &Selection, cfg: &Config, profile: Option<&str>, plan: &Plan) -
         total.input_tokens += u.input_tokens;
         total.output_tokens += u.output_tokens;
         total.wall_ms += u.wall_ms;
+        total.rate_limited += u.rate_limited;
     }
     json!({
         "version": env!("CARGO_PKG_VERSION"),

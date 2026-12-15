@@ -73,6 +73,8 @@ pub struct Client {
     next_slot: Mutex<Instant>,
     /// The first failure; later requests fail at once with it.
     dead: Mutex<Option<String>>,
+    /// 429 answers so far, across threads.
+    rate_limited: AtomicUsize,
     /// A batch of more than `split_above` questions gets `request_timeout` as its own limit, and
     /// is split in two when it times out or gets a 504.
     request_timeout: Duration,
@@ -171,6 +173,8 @@ pub struct Usage {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub wall_ms: u128,
+    /// 429 answers received (each waited `Retry-After` or backed off before its retry).
+    pub rate_limited: u32,
     pub failures: Vec<String>,
 }
 
@@ -182,6 +186,7 @@ impl Usage {
         self.uncached += other.uncached;
         self.input_tokens += other.input_tokens;
         self.output_tokens += other.output_tokens;
+        self.rate_limited += other.rate_limited;
         self.failures.extend(other.failures);
     }
 
@@ -244,6 +249,7 @@ impl Client {
             interval: Duration::from_secs(1) / requests_per_second.max(1),
             next_slot: Mutex::new(now),
             dead: Mutex::new(None),
+            rate_limited: AtomicUsize::new(0),
             request_timeout: Duration::from_secs(REQUEST_TIMEOUT_SECS),
             split_above: SPLIT_ABOVE,
         }
@@ -272,6 +278,7 @@ impl Client {
     /// cause (any failure sends selection to `on_decider_error`).
     pub fn judge(&self, state: &Value, questions: &[Value], batch: usize, concurrency: usize) -> (Vec<Answer>, Usage) {
         let started = Instant::now();
+        let limited_before = self.rate_limited.load(Ordering::Relaxed);
         let mut usage = Usage { asked: questions.len(), ..Usage::default() };
         let mut h = Sha256::new();
         h.update(CACHE_VERSION);
@@ -353,6 +360,7 @@ impl Client {
             answers[i] = a;
         }
         usage.wall_ms = started.elapsed().as_millis();
+        usage.rate_limited = (self.rate_limited.load(Ordering::Relaxed) - limited_before) as u32;
         (answers, usage)
     }
 
@@ -541,6 +549,9 @@ impl Client {
                 break text;
             }
             attempt += 1;
+            if status == 429 {
+                self.rate_limited.fetch_add(1, Ordering::Relaxed);
+            }
             let detail = describe(status, json_body, &text);
             if status == 413 {
                 write_atomic(refusal, &detail);
@@ -938,6 +949,7 @@ mod tests {
         assert!(usage.failures.is_empty());
         assert!(started.elapsed() >= Duration::from_secs(1), "waited {:?}", started.elapsed());
         assert_eq!(seen.lock().unwrap().len(), 2);
+        assert_eq!(usage.rate_limited, 1);
     }
 
     #[test]
