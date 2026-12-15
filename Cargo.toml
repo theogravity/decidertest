@@ -1,6 +1,6 @@
 [package]
 name = "decidertest"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Run only the Rust tests your change can break: crate reach, syn test discovery, a per-test coverage map and Perplexity Decider judgments, as a cargo nextest filter. A variant of jevtest 0.3.1."
 license = "MIT OR Apache-2.0"
